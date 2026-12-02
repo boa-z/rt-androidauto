@@ -1,5 +1,9 @@
 # Delivery checkpoints
 
+## 2026-12-02 D213 shared application
+
+The Luban-Lite product at `2b169de28a5f899c445d7adcd2be2e6cbb956a5a` links the SDK (`e47aa501`) into the shared RT-Thread application (`95d8de28`). Its AIC8800D40 and RTL8733BS profiles include the experimental TCP video worker, pinned-peer TLS and the ArtInChip MPP/DE sink. Product CI builds the bootloader, NAND image and OTA CPIO and verifies component boundaries and checksums. The Linux External Tree at `9da217a` builds the same SDK into the Linux receiver and exercises the target ELF with a synthetic TCP peer under QEMU C906. Physical display, phone compatibility and complete Bluetooth/Wi-Fi startup await board testing. [Luban-Lite build](https://github.com/boa-z/luban-lite-carplay/actions/runs/46910285286) · [Linux firmware matrix](https://github.com/boa-z/luban-carplay-external/actions/runs/46909923038)
+
 ## 2026-11-17 wired protocol extensions
 
 The [wired extensions checkpoint](wired-extensions.md) adds navigation focus,

@@ -32,7 +32,7 @@ cmake -S . -B build-d213 -G Ninja '-DCMAKE_TOOLCHAIN_FILE=C:/Project/Carplay/rt-
 cmake --build build-d213 -j8
 ```
 
-This builds the SDK, actual RT-Thread port and client-only mbedTLS static archives. It does not link an integrated RT-Thread firmware executable and must not be reported as full target/firmware acceptance. The integration step must resolve the product's existing mbedTLS selection and symbol ownership before a complete firmware build.
+This command builds the SDK, RT-Thread port and client-only mbedTLS static archives. For a complete D213 target build, use the Luban-Lite product profiles, which link the shared application and the BSP's mbedTLS implementation and verify the bootloader, NAND image and OTA CPIO. See the [product build and board acceptance guide](luban-lite-integration.md).
 
 ## Remaining validation
 
