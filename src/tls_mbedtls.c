@@ -72,7 +72,7 @@ int rtaa_tls_create(const rtaa_tls_config *c, rtaa_tls **out)
     *out = NULL;
     if (!c || !c->memory.allocate || !c->memory.release || !c->random || !c->certificate ||
         !c->certificate_size || !c->private_key || !c->private_key_size ||
-        (!c->peer_fingerprint && (!c->ca || !c->ca_size || !c->hostname)))
+        (!c->peer_fingerprint && (!c->ca || !c->ca_size || !c->hostname || !*c->hostname)))
         return RTAA_EINVAL;
     rtaa_tls *t = c->memory.allocate(c->memory.ctx, sizeof(*t));
     if (!t)
@@ -119,7 +119,7 @@ int rtaa_tls_create(const rtaa_tls_config *c, rtaa_tls **out)
             rc = mbedtls_ssl_conf_own_cert(&t->conf, &t->certificate, &t->key);
         if (!rc)
             rc = mbedtls_ssl_setup(&t->ssl, &t->conf);
-        if (!rc && c->hostname)
+        if (!rc)
             rc = mbedtls_ssl_set_hostname(&t->ssl, c->hostname);
         mbedtls_ssl_set_bio(&t->ssl, t, send_bytes, receive_bytes, NULL);
     }
