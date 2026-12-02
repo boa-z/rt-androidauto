@@ -438,9 +438,7 @@ static int control_message(rtaa_receiver *r, uint16_t message, const uint8_t *p,
         int rc = decode(aap_FocusRequest_fields, &v, p, n);
         if (rc || !v.has_type || v.type < 1 || v.type > 4)
             return RTAA_EPROTO;
-        if (!r->c.sink.audio_focus)
-            return RTAA_ENOTSUP;
-        int focus = r->c.sink.audio_focus(r->c.sink.ctx, v.type);
+        int focus = r->c.sink.audio_focus ? r->c.sink.audio_focus(r->c.sink.ctx, v.type) : RTAA_AUDIO_FOCUS_LOSS;
         if (focus < 0)
             return focus;
         if (focus < 1 || focus > 7)

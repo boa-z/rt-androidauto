@@ -23,6 +23,16 @@ extern "C"
     } rtaa_role;
     typedef enum
     {
+        RTAA_AUDIO_FOCUS_GAIN = 1,
+        RTAA_AUDIO_FOCUS_GAIN_TRANSIENT = 2,
+        RTAA_AUDIO_FOCUS_LOSS = 3,
+        RTAA_AUDIO_FOCUS_LOSS_TRANSIENT_CAN_DUCK = 4,
+        RTAA_AUDIO_FOCUS_LOSS_TRANSIENT = 5,
+        RTAA_AUDIO_FOCUS_GAIN_MEDIA_ONLY = 6,
+        RTAA_AUDIO_FOCUS_GAIN_TRANSIENT_GUIDANCE_ONLY = 7
+    } rtaa_audio_focus_state;
+    typedef enum
+    {
         RTAA_IDLE,
         RTAA_VERSION,
         RTAA_TLS,
@@ -70,7 +80,8 @@ extern "C"
         int (*start)(void *, rtaa_role, uint32_t rate, uint8_t channels, uint8_t bits);
         int (*data)(void *, rtaa_role, const uint8_t *, size_t, uint64_t timestamp_us);
         void (*stop)(void *, rtaa_role);
-        /* Returns negotiated AudioFocusState (1..7), or a negative error. */
+        /* Return a rtaa_audio_focus_state or a negative error. Without a
+         * callback the receiver reports RTAA_AUDIO_FOCUS_LOSS. */
         int (*audio_focus)(void *, unsigned request);
         int (*video_focus)(void *, bool focused);
         int (*microphone)(void *, bool open, uint32_t rate, bool ec, bool anc);
