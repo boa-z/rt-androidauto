@@ -153,6 +153,16 @@ static int raw_fragment(rtaa_receiver *r, uint8_t id, uint8_t flags, uint32_t to
         rc = rtaa_write_all(&r->c.transport, r->wire, written, r->c.io_timeout_ms);
     return rc;
 }
+static int send_fragment(rtaa_receiver *r, uint8_t id, uint8_t flags, size_t total, size_t chunk)
+{
+    if (!(flags & RTAA_ENCRYPTED))
+        return raw_fragment(r, id, flags, (uint32_t)total, r->message, chunk);
+    int rc = rtaa_tls_encrypt(r->tls, r->message, chunk);
+    size_t size;
+    if (!rc)
+        rc = rtaa_tls_output(r->tls, r->cipher, sizeof(r->cipher), &size);
+    return rc ? rc : raw_fragment(r, id, flags, (uint32_t)total, r->cipher, size);
+}
 static int send_parts(rtaa_receiver *r, uint8_t id, uint16_t message, const uint8_t *prefix,
                       size_t prefix_size, const uint8_t *body, size_t size, bool encrypted,
                       bool control)
@@ -186,23 +196,12 @@ static int send_parts(rtaa_receiver *r, uint8_t id, uint16_t message, const uint
             copied += count;
             used += count;
         }
-        const uint8_t *data = r->message;
-        size_t n = chunk;
-        int rc = RTAA_OK;
-        if (encrypted)
-        {
-            rc = rtaa_tls_encrypt(r->tls, data, n);
-            if (!rc)
-                rc = rtaa_tls_output(r->tls, r->cipher, sizeof(r->cipher), &n);
-            data = r->cipher;
-        }
         uint8_t flags = (encrypted ? RTAA_ENCRYPTED : 0) | (control ? RTAA_CONTROL : 0);
         if (!offset)
             flags |= RTAA_FIRST;
         if (offset + chunk == total)
             flags |= RTAA_LAST;
-        if (!rc)
-            rc = raw_fragment(r, id, flags, (uint32_t)total, data, n);
+        int rc = send_fragment(r, id, flags, total, chunk);
         if (rc)
             return rc; /* Never emit the tail of a failed message. */
         offset += chunk;
@@ -217,11 +216,15 @@ static int send_body(rtaa_receiver *r, uint8_t id, uint16_t message, const uint8
 static int send_pb(rtaa_receiver *r, uint8_t id, uint16_t message, const pb_msgdesc_t *fields,
                    const void *value, bool encrypted, bool control)
 {
-    uint8_t buffer[4096];
-    pb_ostream_t out = pb_ostream_from_buffer(buffer, sizeof(buffer));
+    r->message[0] = (uint8_t)(message >> 8);
+    r->message[1] = (uint8_t)message;
+    pb_ostream_t out = pb_ostream_from_buffer(r->message + 2, sizeof(r->message) - 2);
     if (!pb_encode(&out, fields, value))
         return RTAA_EBOUNDS;
-    return send_body(r, id, message, buffer, out.bytes_written, encrypted, control);
+    uint8_t flags =
+        RTAA_FIRST | RTAA_LAST | (encrypted ? RTAA_ENCRYPTED : 0) | (control ? RTAA_CONTROL : 0);
+    size_t total = 2 + out.bytes_written;
+    return send_fragment(r, id, flags, total, total);
 }
 static int status(rtaa_receiver *r, uint8_t id, uint16_t message, bool control)
 {
