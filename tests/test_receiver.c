@@ -1035,6 +1035,23 @@ static void test_touch_only(fixture *f)
     assert(!rtaa_receiver_touch_cancel(receiver, 11));
     assert(read_touch(f, 1, 0, 1).locations[0].pointer_id == 7 && f->fragments == before + 2);
     assert(!rtaa_receiver_touch_cancel(receiver, 12) && !f->writes_size);
+    assert(!rtaa_receiver_touch(receiver, 0, 7, x, y, 13));
+    read_touch(f, 0, 0, 1);
+    assert(!rtaa_receiver_touch(receiver, 0, 42, x, y, 14));
+    read_touch(f, 5, 1, 2);
+    assert(!rtaa_receiver_touch(receiver, 1, 42, x, y, 15));
+    assert(read_touch(f, 6, 1, 2).locations[1].pointer_id == 42);
+    assert(!rtaa_receiver_touch(receiver, 0, 42, x, y, 16));
+    read_touch(f, 5, 1, 2);
+    assert(!rtaa_receiver_close_channel(receiver, RTAA_INPUT));
+    drain(f);
+    open_channel(f, receiver, 87);
+    assert(rtaa_receiver_touch(receiver, 0, 7, x, y, 17) == RTAA_ESTATE);
+    assert(!send_proto(f, receiver, 87, 0x8002, aap_Binding_fields, &binding));
+    drain(f);
+    assert(rtaa_receiver_touch(receiver, 2, 42, x, y, 18) == RTAA_ESTATE && !f->writes_size);
+    assert(!rtaa_receiver_touch(receiver, 0, 7, x, y, 19));
+    read_touch(f, 0, 0, 1);
     rtaa_receiver_destroy(receiver);
     peer_free(&f->server);
 }
@@ -1360,6 +1377,7 @@ int main(void)
     in = pb_istream_from_buffer(f->body, f->body_size);
     assert(pb_decode(&in, aap_InputEvent_fields, &input) && input.touch.locations[0].x == 256);
     assert(rtaa_receiver_touch(r, 0, 0, 1, 1, 100) == RTAA_ESTATE && !f->writes_size);
+    assert(rtaa_receiver_touch(r, 0, 7, 1, 1, 100) == RTAA_ESTATE && !f->writes_size);
     assert(rtaa_receiver_touch(r, 2, 1, 1, 1, 100) == RTAA_ESTATE && !f->writes_size);
     assert(rtaa_receiver_touch(r, 2, 0, 768, 1, 100) == RTAA_EBOUNDS && !f->writes_size);
     assert(!rtaa_receiver_touch(r, 2, 0, 767, 599, 100));
