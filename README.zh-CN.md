@@ -6,7 +6,7 @@
 
 当前交付是可独立构建、经过 Host 测试的首版 SDK，包含 C11 的 AOA 控制请求、AAP 流解析和按通道分片重组、mbedTLS TLS 1.2 后端、nanopb 服务发现、基础 H.264/PCM/麦克风会话、输入和基础传感器。协议核心不依赖 RT-Thread、D213、MPP、CherryUSB、LVGL 或 rt-carplay。可选 RT-Thread Port 提供分配器和单调时钟。
 
-已实现有界重连控制器、协商按键和最多两个并发触点。整机工程单独开发有线后端与共用 Mobility Cockpit UI，并以 Git Submodule 引入 SDK。无线蓝牙/Wi-Fi 启动和同一镜像内的 CarPlay/Android Auto 切换仍待完成。双指线协议已通过 Host 测试，手机和 D213 上的手势效果待实测。
+SDK 已实现有界重连、协商按键、按键重复与长按，以及最多五个并发触点。Linux evdev 和 RT-Thread 面板按驱动上报的点数接入，共用 Mobility Cockpit UI。Host 测试覆盖五指按下、移动、中间触点抬起和取消。D213 Linux 与 Luban-Lite 固件均包含实验性 USB AOA 接收器，手机手势与面板精度待实测。无线协议核心支持 RFCOMM 启动和可选的 WPP 6.0 版本探测，完整蓝牙配对、Wi-Fi 自动连接和跨协议切换仍待集成。[多点触控依据与生命周期](docs/connection-lifecycle.md) · [无线协议范围](docs/wireless.md)
 
 ## 构建与验证
 
