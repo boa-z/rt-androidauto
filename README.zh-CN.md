@@ -6,7 +6,7 @@
 
 当前交付是可独立构建、经过 Host 测试的首版 SDK，包含 C11 的 AOA 控制请求、AAP 流解析和按通道分片重组、mbedTLS TLS 1.2 后端、nanopb 服务发现、基础 H.264/PCM/麦克风会话、输入和基础传感器。协议核心不依赖 RT-Thread、D213、MPP、CherryUSB、LVGL 或 rt-carplay。可选 RT-Thread Port 提供分配器和单调时钟。
 
-**当前尚未完成全部软件开发范围。** 已实现有界重连控制器、协商按键与单指触摸生命周期；整机工程单独开发有线后端与共用 Mobility Cockpit UI，并以真实 Git Submodule 引入 SDK。无线蓝牙/Wi-Fi 启动和同一镜像内的 CarPlay/Android Auto 切换仍待完成。没有连接 Android 手机或 D213，也没有运行 DHU。Host 测试通过不能作为手机互操作或认证结论。
+已实现有界重连控制器、协商按键和最多两个并发触点。整机工程单独开发有线后端与共用 Mobility Cockpit UI，并以 Git Submodule 引入 SDK。无线蓝牙/Wi-Fi 启动和同一镜像内的 CarPlay/Android Auto 切换仍待完成。双指线协议已通过 Host 测试，手机和 D213 上的手势效果待实测。
 
 ## 构建与验证
 

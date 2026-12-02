@@ -27,8 +27,8 @@ struct rtaa_receiver
     uint8_t message[RTAA_PLAIN_MAX], cipher[RTAA_FRAME_MAX];
     uint64_t stage_time, last_rx, ping_time, ping_token;
     bool ping_pending, mic_open, night_subscribed, driving_subscribed, closed, navigation_enabled;
-    bool touching;
-    uint16_t touch_id, touch_x, touch_y;
+    uint8_t touch_count;
+    aap_TouchLocation contacts[2];
     uint32_t bound_keys, pressed_keys;
     uint16_t protocol_minor;
     rtaa_statistics stats;
@@ -86,7 +86,7 @@ static void retire_channel(rtaa_receiver *r, rtaa_role role)
     }
     if (role == RTAA_INPUT)
     {
-        r->touching = false;
+        r->touch_count = 0;
         r->bound_keys = r->pressed_keys = 0;
     }
     if (role == RTAA_SENSOR)
@@ -121,7 +121,7 @@ static void retire(rtaa_receiver *r)
 {
     for (unsigned i = 0; i < RTAA_ROLE_COUNT; ++i)
         retire_channel(r, (rtaa_role)i);
-    r->touching = false;
+    r->touch_count = 0;
     r->bound_keys = r->pressed_keys = 0;
     if (!r->closed)
     {
@@ -811,7 +811,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         !valid_name(config->manufacturer) || !valid_name(config->model))
         return RTAA_EINVAL;
     size_t total = sizeof(rtaa_receiver) + rtaa_tls_storage_size();
-    if (config->input_keycode_count > 32)
+    if (config->input_keycode_count > 32 || config->max_touch_contacts > 2)
         return RTAA_EBOUNDS;
     if (config->input_touch_only && config->input_keycode_count)
         return RTAA_EINVAL;
@@ -957,24 +957,26 @@ static bool ready(rtaa_receiver *r, rtaa_role role)
 {
     return r && r->state == RTAA_CONNECTED && r->c.channels[role].id && r->channels[role].open;
 }
-static int touch_event(rtaa_receiver *r, uint8_t action, uint16_t id, uint16_t x, uint16_t y,
-                       uint64_t us)
+static int touch_event(rtaa_receiver *r, uint8_t action, unsigned index, uint64_t us)
 {
     aap_InputEvent v = aap_InputEvent_init_zero;
     v.timestamp = us;
     v.has_touch = true;
-    v.touch.locations_count = 1;
-    v.touch.locations[0] = (aap_TouchLocation){x, y, id};
+    v.touch.locations_count = r->touch_count;
+    memcpy(v.touch.locations, r->contacts, r->touch_count * sizeof(r->contacts[0]));
     v.touch.has_action = v.touch.has_action_index = true;
-    v.touch.action = action;
+    v.touch.action = r->touch_count > 1 && action < 2 ? action + 5 : action;
+    v.touch.action_index = v.touch.action >= 5 ? index : 0;
     int rc =
         send_pb(r, r->c.channels[RTAA_INPUT].id, 0x8001, aap_InputEvent_fields, &v, true, false);
     if (rc)
         return fail(r, rc);
-    r->touching = action != 1;
-    r->touch_id = id;
-    r->touch_x = x;
-    r->touch_y = y;
+    if (action == 1)
+    {
+        --r->touch_count;
+        memmove(r->contacts + index, r->contacts + index + 1,
+                (r->touch_count - index) * sizeof(r->contacts[0]));
+    }
     return RTAA_OK;
 }
 int rtaa_receiver_touch(rtaa_receiver *r, uint8_t action, uint16_t id, uint16_t x, uint16_t y,
@@ -984,19 +986,35 @@ int rtaa_receiver_touch(rtaa_receiver *r, uint8_t action, uint16_t id, uint16_t 
         return RTAA_ESTATE;
     if (action > 2)
         return RTAA_EINVAL;
-    if ((!action && r->touching) || (action && (!r->touching || r->touch_id != id)))
+    unsigned index = 0;
+    while (index < r->touch_count && r->contacts[index].pointer_id != id)
+        ++index;
+    unsigned limit = r->c.max_touch_contacts ? r->c.max_touch_contacts : 1;
+    if ((!action && (index < r->touch_count || index == limit)) ||
+        (action && index == r->touch_count))
         return RTAA_ESTATE;
     uint16_t ox, oy;
     int rc = rtaa_touch_map(&r->c.geometry, x, y, &ox, &oy);
     if (rc == RTAA_EBOUNDS && action == 1)
-        return touch_event(r, 1, id, r->touch_x, r->touch_y, us);
-    return rc ? rc : touch_event(r, action, id, ox, oy, us);
+        return touch_event(r, action, index, us);
+    if (rc)
+        return rc;
+    if (!action)
+        ++r->touch_count;
+    r->contacts[index] = (aap_TouchLocation){ox, oy, id};
+    return touch_event(r, action, index, us);
 }
 int rtaa_receiver_touch_cancel(rtaa_receiver *r, uint64_t us)
 {
     if (!ready(r, RTAA_INPUT) || !r->channels[RTAA_INPUT].bound)
         return RTAA_ESTATE;
-    return r->touching ? touch_event(r, 1, r->touch_id, r->touch_x, r->touch_y, us) : RTAA_OK;
+    while (r->touch_count)
+    {
+        int rc = touch_event(r, 1, r->touch_count - 1, us);
+        if (rc)
+            return rc;
+    }
+    return RTAA_OK;
 }
 int rtaa_receiver_key(rtaa_receiver *r, uint32_t key, bool pressed, uint64_t us)
 {

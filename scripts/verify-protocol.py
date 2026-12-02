@@ -31,7 +31,7 @@ def collect(name):
 
 for name in ["control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "av/AVChannelSetupRequestMessage", "av/AVChannelStartIndicationMessage",
-             "input/TouchLocationData", "video/VideoConfigData",
+             "input/TouchEventData", "video/VideoConfigData",
              "navigation/NavigationFocusRequestMessage", "navigation/NavigationFocusResponseMessage",
              "control/VoiceSessionRequestMessage", "control/BatteryStatusMessage",
              "control/CallAvailabilityMessage", "input/InputBindingRequestMessage",
@@ -74,6 +74,11 @@ pairs = [
     (ours.MediaMetadata(title="", artist="音乐家", album="Album"), upstream("media.MediaPlaybackMetadataMessage", "MediaPlaybackMetadata")(title="", artist="音乐家", album="Album")),
     (ours.Channel(channel_id=155, media_info=ours.Empty()), upstream("control.ChannelDescriptorData", "ChannelDescriptor")(channel_id=155, media_info_channel=upstream("media.MediaChannelData", "MediaInfoChannel")())),
 ]
+locations = [dict(x=250, y=60, pointer_id=7), dict(x=380, y=95, pointer_id=42)]
+for action, index, upstream_action in [(5, 1, "POINTER_DOWN"), (6, 0, "POINTER_UP")]:
+    pairs.append((ours.TouchEvent(locations=locations, action_index=index, action=action),
+                  upstream("input.TouchEventData", "TouchEvent")(touch_location=locations,
+                      action_index=index, touch_action=upstream_action)))
 phone_module = "phone.PhoneStatusMessage"
 nav_module = "navigation.NavigationNotificationMessage"
 distance_module = "navigation.NavigationTurnEventMessage"

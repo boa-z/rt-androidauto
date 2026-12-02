@@ -138,6 +138,8 @@ extern "C"
         uint16_t video_dpi;
         /* Advertise a touchscreen with no keycodes. Requires a zero key count. */
         bool input_touch_only;
+        /* Local capture limit. Zero defaults to one. At most two contacts. */
+        uint8_t max_touch_contacts;
     } rtaa_receiver_config;
     typedef struct
     {
@@ -151,14 +153,14 @@ extern "C"
     int rtaa_receiver_start(rtaa_receiver *);
     int rtaa_receiver_feed(rtaa_receiver *, const uint8_t *, size_t);
     int rtaa_receiver_poll(rtaa_receiver *);
-    /* Single pointer: PRESS=0, RELEASE=1, DRAG=2. A press must begin inside
+    /* Per pointer: PRESS=0, RELEASE=1, DRAG=2. A press must begin inside
      * the viewport. Drags outside return EBOUNDS without forwarding coordinates;
      * an outside release ends the captured gesture at its last valid position.
      * ID must match the captured press. Calls must be serialized. */
     int rtaa_receiver_touch(rtaa_receiver *, uint8_t action, uint16_t id, uint16_t x, uint16_t y,
                             uint64_t us);
-    /* AAP has no verified cancel action in this profile: emit RELEASE at the
-     * last accepted position. No active gesture is an idempotent success. */
+    /* Release all active pointers at their last accepted positions.
+     * No active gesture is an idempotent success. */
     int rtaa_receiver_touch_cancel(rtaa_receiver *, uint64_t us);
     /* Only keys acknowledged by InputBinding may be sent. Each press requires
      * a matching release; repeats are not implemented by this profile. */

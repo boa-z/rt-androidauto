@@ -47,7 +47,7 @@ This is a historical wired-extension checkpoint. Media metadata and bounded
 navigation/phone services have since been implemented; see
 [navigation-phone.md](navigation-phone.md). The portable wireless bootstrap
 profile is now described in [wireless.md](wireless.md). Remaining work includes
-modern feature/service updates, additional sensors, multi-touch, microphone
+modern feature/service updates, additional sensors, more than two touch contacts, microphone
 capture/AEC and complete product focus ownership.
 
 Wireless research additionally inspected `nisargjhaveri/WirelessAndroidAutoDongle`

@@ -975,6 +975,19 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(rtaa_receiver_create(&c, &r) == RTAA_EINVAL);
     peer_free(&f->server);
 }
+static aap_TouchEvent read_touch(fixture *f, unsigned action, unsigned index, unsigned count)
+{
+    assert(f->writes_size);
+    drain(f);
+    aap_InputEvent input = aap_InputEvent_init_zero;
+    pb_istream_t stream = pb_istream_from_buffer(f->body, f->body_size);
+    assert(f->channel == 87 && f->message == 0x8001);
+    assert(pb_decode(&stream, aap_InputEvent_fields, &input) && input.has_touch);
+    assert(input.touch.has_action && input.touch.action == action);
+    assert(input.touch.has_action_index && input.touch.action_index == index);
+    assert(input.touch.locations_count == count);
+    return input.touch;
+}
 static void test_touch_only(fixture *f)
 {
     rtaa_receiver_config config = configuration(f);
@@ -984,6 +997,9 @@ static void test_touch_only(fixture *f)
     rtaa_receiver *receiver = NULL;
     assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
     config.input_keycode_count = 0;
+    config.max_touch_contacts = 3;
+    assert(rtaa_receiver_create(&config, &receiver) == RTAA_EBOUNDS);
+    config.max_touch_contacts = 2;
     assert(!rtaa_receiver_create(&config, &receiver));
     connect(f, receiver);
     aap_Discovery discovery = aap_Discovery_init_zero;
@@ -996,11 +1012,29 @@ static void test_touch_only(fixture *f)
     assert(!send_proto(f, receiver, 87, 0x8002, aap_Binding_fields, &binding));
     drain(f);
     assert(rtaa_receiver_key(receiver, 85, true, 1) == RTAA_ENOTSUP);
-    assert(!rtaa_receiver_touch(receiver, 0, 0, config.geometry.viewport_x,
-                                config.geometry.viewport_y, 2));
-    drain(f);
-    assert(!rtaa_receiver_touch_cancel(receiver, 3));
-    drain(f);
+    uint16_t x = config.geometry.viewport_x, y = config.geometry.viewport_y;
+    assert(!rtaa_receiver_touch(receiver, 0, 7, x, y, 2));
+    assert(read_touch(f, 0, 0, 1).locations[0].pointer_id == 7);
+    assert(!rtaa_receiver_touch(receiver, 0, 42, x + 1, y + 1, 3));
+    aap_TouchEvent pair = read_touch(f, 5, 1, 2);
+    assert(pair.locations[0].pointer_id == 7 && pair.locations[1].pointer_id == 42);
+    assert(rtaa_receiver_touch(receiver, 0, 99, x, y, 4) == RTAA_ESTATE && !f->writes_size);
+    assert(!rtaa_receiver_touch(receiver, 2, 42, x + 3, y, 5));
+    assert(read_touch(f, 2, 0, 2).locations[1].x > pair.locations[1].x);
+    assert(!rtaa_receiver_touch(receiver, 1, 7, UINT16_MAX, y, 6));
+    assert(read_touch(f, 6, 0, 2).locations[0].x == pair.locations[0].x);
+    assert(!rtaa_receiver_touch(receiver, 2, 42, x, y, 7));
+    assert(read_touch(f, 2, 0, 1).locations[0].pointer_id == 42);
+    assert(!rtaa_receiver_touch_cancel(receiver, 8));
+    assert(read_touch(f, 1, 0, 1).locations[0].pointer_id == 42);
+    assert(!rtaa_receiver_touch(receiver, 0, 7, x, y, 9));
+    read_touch(f, 0, 0, 1);
+    assert(!rtaa_receiver_touch(receiver, 0, 42, x, y, 10));
+    read_touch(f, 5, 1, 2);
+    unsigned before = f->fragments;
+    assert(!rtaa_receiver_touch_cancel(receiver, 11));
+    assert(read_touch(f, 1, 0, 1).locations[0].pointer_id == 7 && f->fragments == before + 2);
+    assert(!rtaa_receiver_touch_cancel(receiver, 12) && !f->writes_size);
     rtaa_receiver_destroy(receiver);
     peer_free(&f->server);
 }
