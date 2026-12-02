@@ -4,4 +4,5 @@
 #include "rtaa/connection.h"
 #include "rtaa/wireless.h"
 #include "rtaa/linux_socket.h"
+#include "rtaa/lwip_socket.h"
 static_assert(RTAA_OK == 0, "C++ API compatible");

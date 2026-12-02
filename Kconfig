@@ -20,4 +20,9 @@ config RTAA_PORT_RTTHREAD
     bool "RT-Thread allocator and monotonic clock port"
     default y if KERNEL_RTTHREAD
     depends on KERNEL_RTTHREAD
+
+config RTAA_PORT_LWIP_SOCKET
+    bool "Connected TCP stream transport (lwIP poll and RT-Thread clock)"
+    depends on RTAA_PORT_RTTHREAD && RT_USING_LWIP212
+    default y
 endif

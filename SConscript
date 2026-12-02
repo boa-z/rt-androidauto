@@ -15,6 +15,8 @@ if GetDepend('LPKG_USING_RT_ANDROIDAUTO'):
     src = Glob('src/*.c') + Glob('generated/*.c') + Glob('third_party/nanopb/*.c')
     if GetDepend('RTAA_PORT_RTTHREAD'):
         src += Glob('port/rtthread/*.c')
+    if GetDepend('RTAA_PORT_LWIP_SOCKET'):
+        src += Glob('port/lwip/*.c')
     objs = DefineGroup('rt-androidauto', src, depend=['LPKG_USING_RT_ANDROIDAUTO'],
                        CPPPATH=[cwd + '/include', cwd + '/generated',
                                 cwd + '/third_party/nanopb', include],
