@@ -28,7 +28,12 @@ jobs:
       - run: python scripts/generate-proto.py --check
       - run: python scripts/verify-protocol.py --upstream .deps/oaa
       - if: runner.os == 'Linux'
-        run: cmake -S . -B build -DRTAA_MBEDTLS_SOURCE=${{ github.workspace }}/.deps/mbedtls -DRTAA_SANITIZERS=ON -DCMAKE_BUILD_TYPE=Debug
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y liblwip-dev pkg-config
+          pkg-config --modversion lwip
+          cmake -S . -B build -DRTAA_MBEDTLS_SOURCE=${{ github.workspace }}/.deps/mbedtls -DRTAA_SANITIZERS=ON -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build --target test_lwip_socket
       - if: runner.os == 'Windows'
         run: cmake -S . -B build -DRTAA_MBEDTLS_SOURCE=${{ github.workspace }}/.deps/mbedtls
       - run: cmake --build build --config Debug -j 4
