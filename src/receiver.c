@@ -665,25 +665,52 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
     {
         aap_MicOpen v = aap_MicOpen_init_zero;
         int rc = decode(aap_MicOpen_fields, &v, p, n);
-        if (rc || !v.has_open ||
-            (v.open && (!v.has_max_unacked || v.max_unacked < 1 || v.max_unacked > 64)))
+        if (v.open && !v.has_max_unacked && r->c.microphone_status_first)
+            v.max_unacked = 1;
+        if (rc || !v.has_open || (v.open && (v.max_unacked < 1 || v.max_unacked > 64)))
             return RTAA_EPROTO;
         if (!r->c.sink.microphone)
             return RTAA_ENOTSUP;
-        if (v.open == r->mic_open)
+        bool changed = v.open != r->mic_open;
+        if (!changed && !r->c.microphone_status_first)
             return RTAA_ESTATE;
-        if (v.open && c->session == INT32_MAX)
-            return RTAA_EBOUNDS;
-        rc = r->c.sink.microphone(r->c.sink.ctx, v.open, 16000, v.ec, v.anc);
-        if (rc)
+        if (changed)
+        {
+            if (v.open && c->session == INT32_MAX)
+                return RTAA_EBOUNDS;
+            rc = r->c.sink.microphone(r->c.sink.ctx, v.open, 16000, v.ec, v.anc);
+            if (rc)
+                return rc;
+            r->mic_open = v.open;
+            c->window = v.open ? (uint32_t)v.max_unacked : 0;
+            c->outstanding = 0;
+            if (v.open)
+                ++c->session;
+        }
+        if (r->c.microphone_status_first)
+        {
+            aap_MicStatusResponse out = {0, true, c->session};
+            rc = send_pb(r, id, 0x8006, aap_MicStatusResponse_fields, &out, true, false);
+            if (!rc && changed && v.open)
+            {
+                aap_Start start = {c->session, 0};
+                rc = send_pb(r, id, 0x8001, aap_Start_fields, &start, true, false);
+            }
             return rc;
-        r->mic_open = v.open;
-        c->window = (uint32_t)v.max_unacked;
-        c->outstanding = 0;
-        if (v.open)
-            ++c->session;
+        }
         aap_MicResponse out = {true, c->session, true, 0};
         return send_pb(r, id, 0x8006, aap_MicResponse_fields, &out, true, false);
+    }
+    if (role == RTAA_MIC && r->c.microphone_status_first && message == 0x8002)
+    {
+        aap_Empty stop = aap_Empty_init_zero;
+        if (decode(aap_Empty_fields, &stop, p, n))
+            return RTAA_EPROTO;
+        if (!r->mic_open)
+            return RTAA_OK;
+        r->mic_open = false;
+        c->window = c->outstanding = 0;
+        return r->c.sink.microphone(r->c.sink.ctx, false, 16000, false, false);
     }
     if (role == RTAA_MIC && message == 0x8004)
     {

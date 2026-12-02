@@ -852,6 +852,53 @@ static void test_extension_rejection(fixture *f)
         peer_free(&f->server);
     }
 }
+static void test_status_first_microphone(fixture *f)
+{
+    rtaa_receiver_config config = configuration(f);
+    config.microphone_status_first = true;
+    rtaa_receiver *receiver = NULL;
+    assert(!rtaa_receiver_create(&config, &receiver));
+    connect(f, receiver);
+    open_channel(f, receiver, 23);
+    const uint8_t open[] = {8, 1}, close[] = {8, 0}, pcm[] = {1, 2};
+    for (uint8_t session = 1; session <= 2; ++session)
+    {
+        assert(!send_message(f, receiver, 23, 0x8005, open, sizeof(open)));
+        assert(f->writes_size >= 4);
+        size_t first = 4 + ((unsigned)f->writes[2] << 8) + f->writes[3];
+        assert(first < f->writes_size);
+        assert(!rtaa_parser_feed(&f->parser, f->writes, first, from_receiver, f));
+        const uint8_t response[] = {8, 0, 16, session}, start[] = {8, session, 16, 0};
+        assert(f->channel == 23 && f->message == 0x8006 && f->body_size == sizeof(response) &&
+               !memcmp(f->body, response, sizeof(response)));
+        assert(!rtaa_parser_feed(&f->parser, f->writes + first, f->writes_size - first,
+                                 from_receiver, f));
+        f->writes_size = 0;
+        assert(f->channel == 23 && f->message == 0x8001 && f->body_size == sizeof(start) &&
+               !memcmp(f->body, start, sizeof(start)));
+        assert(!rtaa_receiver_microphone(receiver, pcm, sizeof(pcm), 123));
+        drain(f);
+        unsigned before = f->mic_changes;
+        assert(!send_message(f, receiver, 23, 0x8005, open, sizeof(open)));
+        drain(f);
+        assert(f->message == 0x8006 && f->mic_changes == before);
+        assert(rtaa_receiver_microphone(receiver, pcm, sizeof(pcm), 124) == RTAA_AGAIN &&
+               !f->writes_size);
+        if (session == 1)
+            assert(!send_message(f, receiver, 23, 0x8002, NULL, 0) && !f->writes_size);
+        else
+        {
+            assert(!send_message(f, receiver, 23, 0x8005, close, sizeof(close)));
+            drain(f);
+            assert(f->message == 0x8006 && f->body_size == sizeof(response) &&
+                   !memcmp(f->body, response, sizeof(response)));
+        }
+        assert(f->mic_changes == before + 1 &&
+               rtaa_receiver_microphone(receiver, pcm, sizeof(pcm), 125) == RTAA_ESTATE);
+    }
+    rtaa_receiver_destroy(receiver);
+    peer_free(&f->server);
+}
 static void test_fragmented_microphone(fixture *f)
 {
     rtaa_receiver *r = create(f);
@@ -1495,6 +1542,7 @@ int main(void)
     test_control_extensions(f);
     test_extension_rejection(f);
     test_fragmented_microphone(f);
+    test_status_first_microphone(f);
     test_configurable_input_and_sensors(f);
     test_touch_only(f);
     test_media_info(f);

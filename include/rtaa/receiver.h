@@ -140,6 +140,9 @@ extern "C"
         bool input_touch_only;
         /* Local capture limit. Zero defaults to one. At most two contacts. */
         uint8_t max_touch_contacts;
+        /* Send status/session in the mic open response and announce START.
+         * Default uses the legacy session/value layout. Select per peer. */
+        bool microphone_status_first;
     } rtaa_receiver_config;
     typedef struct
     {

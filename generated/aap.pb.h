@@ -269,6 +269,12 @@ typedef struct _aap_MicResponse {
     int32_t value;
 } aap_MicResponse;
 
+typedef struct _aap_MicStatusResponse {
+    int32_t status;
+    bool has_session_id;
+    int32_t session_id;
+} aap_MicStatusResponse;
+
 /* Control-channel extensions. Keep optional presence for cross-version peers. */
 typedef struct _aap_NavigationFocus {
     bool has_type;
@@ -557,6 +563,7 @@ extern "C" {
 #define aap_SensorEvent_init_default             {0, {aap_Night_init_default}, 0, {aap_Driving_init_default}}
 #define aap_MicOpen_init_default                 {false, 0, false, 0, false, 0, false, 0}
 #define aap_MicResponse_init_default             {false, 0, false, 0}
+#define aap_MicStatusResponse_init_default       {0, false, 0}
 #define aap_NavigationFocus_init_default         {false, 0}
 #define aap_VoiceSession_init_default            {false, 0}
 #define aap_BatteryStatus_init_default           {false, 0, false, 0, false, 0}
@@ -627,6 +634,7 @@ extern "C" {
 #define aap_SensorEvent_init_zero                {0, {aap_Night_init_zero}, 0, {aap_Driving_init_zero}}
 #define aap_MicOpen_init_zero                    {false, 0, false, 0, false, 0, false, 0}
 #define aap_MicResponse_init_zero                {false, 0, false, 0}
+#define aap_MicStatusResponse_init_zero          {0, false, 0}
 #define aap_NavigationFocus_init_zero            {false, 0}
 #define aap_VoiceSession_init_zero               {false, 0}
 #define aap_BatteryStatus_init_zero              {false, 0, false, 0, false, 0}
@@ -750,6 +758,8 @@ extern "C" {
 #define aap_MicOpen_max_unacked_tag              4
 #define aap_MicResponse_session_tag              1
 #define aap_MicResponse_value_tag                2
+#define aap_MicStatusResponse_status_tag         1
+#define aap_MicStatusResponse_session_id_tag     2
 #define aap_NavigationFocus_type_tag             1
 #define aap_VoiceSession_session_type_tag        1
 #define aap_BatteryStatus_battery_level_tag      1
@@ -1091,6 +1101,12 @@ X(a, STATIC,   OPTIONAL, INT32,    value,             2)
 #define aap_MicResponse_CALLBACK NULL
 #define aap_MicResponse_DEFAULT NULL
 
+#define aap_MicStatusResponse_FIELDLIST(X, a) \
+X(a, STATIC,   REQUIRED, INT32,    status,            1) \
+X(a, STATIC,   OPTIONAL, INT32,    session_id,        2)
+#define aap_MicStatusResponse_CALLBACK NULL
+#define aap_MicStatusResponse_DEFAULT NULL
+
 #define aap_NavigationFocus_FIELDLIST(X, a) \
 X(a, STATIC,   OPTIONAL, UINT32,   type,              1)
 #define aap_NavigationFocus_CALLBACK NULL
@@ -1349,6 +1365,7 @@ extern const pb_msgdesc_t aap_Driving_msg;
 extern const pb_msgdesc_t aap_SensorEvent_msg;
 extern const pb_msgdesc_t aap_MicOpen_msg;
 extern const pb_msgdesc_t aap_MicResponse_msg;
+extern const pb_msgdesc_t aap_MicStatusResponse_msg;
 extern const pb_msgdesc_t aap_NavigationFocus_msg;
 extern const pb_msgdesc_t aap_VoiceSession_msg;
 extern const pb_msgdesc_t aap_BatteryStatus_msg;
@@ -1421,6 +1438,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_SensorEvent_fields &aap_SensorEvent_msg
 #define aap_MicOpen_fields &aap_MicOpen_msg
 #define aap_MicResponse_fields &aap_MicResponse_msg
+#define aap_MicStatusResponse_fields &aap_MicStatusResponse_msg
 #define aap_NavigationFocus_fields &aap_NavigationFocus_msg
 #define aap_VoiceSession_fields &aap_VoiceSession_msg
 #define aap_BatteryStatus_fields &aap_BatteryStatus_msg
@@ -1478,6 +1496,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_MediaStatus_size                     276
 #define aap_MicOpen_size                         17
 #define aap_MicResponse_size                     22
+#define aap_MicStatusResponse_size               22
 #define aap_NavChargingStation_size              33
 #define aap_NavDestinationDistance_size          291
 #define aap_NavDestination_size                  165

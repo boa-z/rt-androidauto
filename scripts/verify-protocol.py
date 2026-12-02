@@ -31,7 +31,7 @@ def collect(name):
 
 for name in ["control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "av/AVChannelSetupRequestMessage", "av/AVChannelStartIndicationMessage",
-             "input/TouchEventData", "video/VideoConfigData",
+             "input/TouchEventData", "video/VideoConfigData", "mic/MicrophoneOpenResponse",
              "navigation/NavigationFocusRequestMessage", "navigation/NavigationFocusResponseMessage",
              "control/VoiceSessionRequestMessage", "control/BatteryStatusMessage",
              "control/CallAvailabilityMessage", "input/InputBindingRequestMessage",
@@ -61,6 +61,7 @@ pairs = [
     (ours.SetupRequest(codec=3), upstream("av.AVChannelSetupRequestMessage", "AVChannelSetupRequest")(media_codec_type=3)),
     (ours.Start(session=42, config=0), upstream("av.AVChannelStartIndicationMessage", "AVChannelStartIndication")(session=42, config=0)),
     (ours.TouchLocation(x=256, y=60, pointer_id=0), upstream("input.TouchLocationData", "TouchLocation")(x=256, y=60, pointer_id=0)),
+    (ours.MicStatusResponse(status=0, session_id=7), upstream("mic.MicrophoneOpenResponse", "MicrophoneOpenResponse")(status=0, session_config=7)),
     (ours.VideoConfig(video_resolution=2, video_fps=1, margin_width=512, margin_height=120, dpi=160), upstream("video.VideoConfigData", "VideoConfig")(video_resolution=2, video_fps=1, margin_width=512, margin_height=120, dpi=160)),
     (ours.NavigationFocus(type=2), upstream("navigation.NavigationFocusRequestMessage", "NavigationFocusRequest")(type=2)),
     (ours.NavigationFocus(type=1), upstream("navigation.NavigationFocusResponseMessage", "NavigationFocusResponse")(type=1)),

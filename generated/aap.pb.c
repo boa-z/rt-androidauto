@@ -120,6 +120,9 @@ PB_BIND(aap_MicOpen, aap_MicOpen, AUTO)
 PB_BIND(aap_MicResponse, aap_MicResponse, AUTO)
 
 
+PB_BIND(aap_MicStatusResponse, aap_MicStatusResponse, AUTO)
+
+
 PB_BIND(aap_NavigationFocus, aap_NavigationFocus, AUTO)
 
 
