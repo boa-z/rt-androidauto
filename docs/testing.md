@@ -44,3 +44,8 @@ The 2026-11-17 [wired extension checkpoint](wired-extensions.md) adds real TLS
 regressions for control notifications, service close/reopen, fragmented TX,
 multi-record RX, configured key masks/rotary and sensor scheduler retirement.
 These extend the receiver test executable; five CTest groups remain.
+## D213 PCM playback checkpoint
+
+Linux External Tree `0d8bd20` and Luban-Lite `2d465cd` both package Demo `9084997` with receiver SDK `2fe2a95`. On Linux the synthetic TLS peer opens Media, System and Speech in the packaged RISC-V executable. It sends distinct PCM samples across the application's packet boundary, checks each ACK and reads the expected samples from an ALSA recording. Run `python3 tests/test_androidauto_tcp.py RECEIVER /usr/bin/openssl --test-playback` in the Demo checkout with an ALSA-enabled native binary or its C906 QEMU wrapper. [Four Linux images and board receivers](https://github.com/boa-z/luban-carplay-external/actions/runs/46934584245)
+
+On Luban-Lite the Host regression exercises whole-message queue admission and the actual mixer worker against a `sound0` device seam, including finite prompts shorter than an output period. The two D213 builds check the linked PCM adapter, bootloader, IMG and OTA CPIO. For physical acceptance, run `aa_video start IPV4 PORT audio` on RT-Thread or append `--playback default` to the Linux USB or developer TCP command. Record the firmware manifest, phone, audio route, timing of navigation over music, focus release and successful playback after a second connection. Physical results are pending. [Host and target tests](https://github.com/boa-z/rt-carplay-demo/actions/runs/46934545409) · [Luban-Lite images](https://github.com/boa-z/luban-lite-carplay/actions/runs/46934600465)
