@@ -1044,9 +1044,9 @@ static void test_touch_only(fixture *f)
     rtaa_receiver *receiver = NULL;
     assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
     config.input_keycode_count = 0;
-    config.max_touch_contacts = 3;
+    config.max_touch_contacts = RTAA_MAX_TOUCH_CONTACTS + 1;
     assert(rtaa_receiver_create(&config, &receiver) == RTAA_EBOUNDS);
-    config.max_touch_contacts = 2;
+    config.max_touch_contacts = RTAA_MAX_TOUCH_CONTACTS;
     assert(!rtaa_receiver_create(&config, &receiver));
     connect(f, receiver);
     aap_Discovery discovery = aap_Discovery_init_zero;
@@ -1065,7 +1065,18 @@ static void test_touch_only(fixture *f)
     assert(!rtaa_receiver_touch(receiver, 0, 42, x + 1, y + 1, 3));
     aap_TouchEvent pair = read_touch(f, 5, 1, 2);
     assert(pair.locations[0].pointer_id == 7 && pair.locations[1].pointer_id == 42);
+    for (unsigned index = 2; index < RTAA_MAX_TOUCH_CONTACTS; ++index)
+    {
+        assert(!rtaa_receiver_touch(receiver, 0, 100 + index, x, y, 4));
+        assert(read_touch(f, 5, index, index + 1).locations[index].pointer_id == 100 + index);
+    }
     assert(rtaa_receiver_touch(receiver, 0, 99, x, y, 4) == RTAA_ESTATE && !f->writes_size);
+    for (unsigned count = RTAA_MAX_TOUCH_CONTACTS; count > 2; --count)
+    {
+        unsigned id = 102 + RTAA_MAX_TOUCH_CONTACTS - count;
+        assert(!rtaa_receiver_touch(receiver, 1, id, x, y, 4));
+        assert(read_touch(f, 6, 2, count).locations[2].pointer_id == id);
+    }
     assert(!rtaa_receiver_touch(receiver, 2, 42, x + 3, y, 5));
     assert(read_touch(f, 2, 0, 2).locations[1].x > pair.locations[1].x);
     assert(!rtaa_receiver_touch(receiver, 1, 7, UINT16_MAX, y, 6));

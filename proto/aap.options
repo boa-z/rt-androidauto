@@ -4,7 +4,7 @@ aap.Discovery.channels max_count:10
 aap.AVChannel.audio_configs max_count:1
 aap.AVChannel.video_configs max_count:1
 aap.SetupResponse.configs max_count:1
-aap.TouchEvent.locations max_count:2
+aap.TouchEvent.locations max_count:5
 aap.Buttons.buttons max_count:1
 aap.SensorEvent.night max_count:1
 aap.SensorEvent.driving max_count:1

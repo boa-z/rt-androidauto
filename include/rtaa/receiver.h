@@ -3,6 +3,7 @@
 #define RTAA_RECEIVER_H
 #include "rtaa/tls.h"
 #include "rtaa/status.h"
+#define RTAA_MAX_TOUCH_CONTACTS 5
 #ifdef __cplusplus
 extern "C"
 {
@@ -138,7 +139,7 @@ extern "C"
         uint16_t video_dpi;
         /* Advertise a touchscreen with no keycodes. Requires a zero key count. */
         bool input_touch_only;
-        /* Local capture limit. Zero defaults to one. At most two contacts. */
+        /* Local capture limit, 1..RTAA_MAX_TOUCH_CONTACTS. Zero defaults to one. */
         uint8_t max_touch_contacts;
         /* Send status/session in the mic open response and announce START.
          * Default uses the legacy session/value layout. Select per peer. */

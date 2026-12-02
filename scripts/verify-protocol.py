@@ -81,6 +81,10 @@ for action, index, upstream_action in [(5, 1, "POINTER_DOWN"), (6, 0, "POINTER_U
                   upstream("input.TouchEventData", "TouchEvent")(touch_location=locations,
                       action_index=index, touch_action=upstream_action)))
 phone_module = "phone.PhoneStatusMessage"
+five_locations = [dict(x=15*index, y=80+index, pointer_id=40-index) for index in range(5)]
+pairs.append((ours.TouchEvent(locations=five_locations, action_index=3, action=6),
+              upstream("input.TouchEventData", "TouchEvent")(touch_location=five_locations,
+                  action_index=3, touch_action="POINTER_UP")))
 nav_module = "navigation.NavigationNotificationMessage"
 distance_module = "navigation.NavigationTurnEventMessage"
 pairs += [

@@ -191,7 +191,7 @@ typedef struct _aap_TouchLocation {
 
 typedef struct _aap_TouchEvent {
     pb_size_t locations_count;
-    aap_TouchLocation locations[2];
+    aap_TouchLocation locations[5];
     bool has_action_index;
     uint32_t action_index;
     bool has_action;
@@ -551,7 +551,7 @@ extern "C" {
 #define aap_VideoFocus_init_default              {0, false, 0}
 #define aap_Binding_init_default                 {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
 #define aap_TouchLocation_init_default           {0, 0, 0}
-#define aap_TouchEvent_init_default              {0, {aap_TouchLocation_init_default, aap_TouchLocation_init_default}, false, 0, false, 0}
+#define aap_TouchEvent_init_default              {0, {aap_TouchLocation_init_default, aap_TouchLocation_init_default, aap_TouchLocation_init_default, aap_TouchLocation_init_default, aap_TouchLocation_init_default}, false, 0, false, 0}
 #define aap_Button_init_default                  {0, 0, 0, false, 0}
 #define aap_Buttons_init_default                 {0, {aap_Button_init_default}}
 #define aap_RelativeInput_init_default           {0, 0}
@@ -622,7 +622,7 @@ extern "C" {
 #define aap_VideoFocus_init_zero                 {0, false, 0}
 #define aap_Binding_init_zero                    {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
 #define aap_TouchLocation_init_zero              {0, 0, 0}
-#define aap_TouchEvent_init_zero                 {0, {aap_TouchLocation_init_zero, aap_TouchLocation_init_zero}, false, 0, false, 0}
+#define aap_TouchEvent_init_zero                 {0, {aap_TouchLocation_init_zero, aap_TouchLocation_init_zero, aap_TouchLocation_init_zero, aap_TouchLocation_init_zero, aap_TouchLocation_init_zero}, false, 0, false, 0}
 #define aap_Button_init_zero                     {0, 0, 0, false, 0}
 #define aap_Buttons_init_zero                    {0, {aap_Button_init_zero}}
 #define aap_RelativeInput_init_zero              {0, 0}
@@ -1491,7 +1491,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_FocusRequest_size                    6
 #define aap_FocusResponse_size                   6
 #define aap_InputChannel_size                    206
-#define aap_InputEvent_size                      108
+#define aap_InputEvent_size                      168
 #define aap_MediaMetadata_size                   774
 #define aap_MediaStatus_size                     276
 #define aap_MicOpen_size                         17
@@ -1531,7 +1531,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_Shutdown_size                        6
 #define aap_Start_size                           17
 #define aap_Status_size                          11
-#define aap_TouchEvent_size                      52
+#define aap_TouchEvent_size                      112
 #define aap_TouchLocation_size                   18
 #define aap_TouchScreen_size                     12
 #define aap_VideoConfig_size                     36

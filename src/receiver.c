@@ -28,7 +28,7 @@ struct rtaa_receiver
     uint64_t stage_time, last_rx, ping_time, ping_token;
     bool ping_pending, mic_open, night_subscribed, driving_subscribed, closed, navigation_enabled;
     uint8_t touch_count;
-    aap_TouchLocation contacts[2];
+    aap_TouchLocation contacts[RTAA_MAX_TOUCH_CONTACTS];
     uint32_t bound_keys, pressed_keys;
     uint16_t protocol_minor;
     rtaa_statistics stats;
@@ -838,7 +838,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         !valid_name(config->manufacturer) || !valid_name(config->model))
         return RTAA_EINVAL;
     size_t total = sizeof(rtaa_receiver) + rtaa_tls_storage_size();
-    if (config->input_keycode_count > 32 || config->max_touch_contacts > 2)
+    if (config->input_keycode_count > 32 || config->max_touch_contacts > RTAA_MAX_TOUCH_CONTACTS)
         return RTAA_EBOUNDS;
     if (config->input_touch_only && config->input_keycode_count)
         return RTAA_EINVAL;
@@ -987,6 +987,7 @@ static bool ready(rtaa_receiver *r, rtaa_role role)
 static int touch_event(rtaa_receiver *r, uint8_t action, unsigned index, uint64_t us)
 {
     aap_InputEvent v = aap_InputEvent_init_zero;
+    _Static_assert(sizeof(v.touch.locations) == sizeof(r->contacts), "touch profile capacity");
     v.timestamp = us;
     v.has_touch = true;
     v.touch.locations_count = r->touch_count;
