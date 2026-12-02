@@ -114,17 +114,14 @@ int rtaa_aoa_bind(rtaa_aoa *a, uint16_t vid, uint16_t pid, const uint8_t *d, siz
                     return RTAA_EPROTO;
                 out = p[2];
             }
-            if (in && out)
-            {
-                a->interface_number = number;
-                a->endpoint_in = in;
-                a->endpoint_out = out;
-            }
         }
         pos += p[0];
     }
-    if (!found || !a->endpoint_in || !a->endpoint_out || (match && endpoints != expected))
+    if (!found || !in || !out || endpoints != expected)
         return RTAA_EPROTO;
+    a->interface_number = number;
+    a->endpoint_in = in;
+    a->endpoint_out = out;
     a->state = RTAA_AOA_READY;
     return RTAA_OK;
 }
@@ -145,6 +142,7 @@ void rtaa_aoa_detach(rtaa_aoa *a)
         return;
     if (a->usb.cancel)
         a->usb.cancel(a->usb.ctx);
-    a->endpoint_in = a->endpoint_out = 0;
+    a->usb = (rtaa_usb_control){0};
+    a->interface_number = a->endpoint_in = a->endpoint_out = 0;
     a->state = RTAA_AOA_DETACHED;
 }
