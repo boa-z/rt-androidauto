@@ -3,6 +3,7 @@
 #include "rtaa/receiver.h"
 #include "rtaa/connection.h"
 #include "rtaa/wireless.h"
+#include "rtaa/linux_socket.h"
 int rtaa_headers_c(void)
 {
     return RTAA_OK;
