@@ -124,6 +124,7 @@ extern "C"
         /* Advertised semantic TURN_BY_TURN interval, 0 defaults to 1000 ms.
          * Nonnegative int32; no NEXT_TURN_IMAGE capability is advertised. */
         int32_t navigation_interval_ms;
+        uint16_t video_dpi;
     } rtaa_receiver_config;
     typedef struct
     {

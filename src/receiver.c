@@ -103,6 +103,17 @@ static void retire_channel(rtaa_receiver *r, rtaa_role role)
      * delayed ACK for the previous stream cannot free the new stream window. */
     rtaa_assembly_reset(&c->assembly);
 }
+static unsigned video_resolution(const rtaa_geometry *geometry)
+{
+    if (geometry->frame_width == 800 && geometry->frame_height == 480)
+        return 1;
+    if (geometry->frame_width == 1280 && geometry->frame_height == 720)
+        return 2;
+    if (geometry->frame_width == 1920 && geometry->frame_height == 1080)
+        return 3;
+    return 0;
+}
+
 static void retire(rtaa_receiver *r)
 {
     for (unsigned i = 0; i < RTAA_ROLE_COUNT; ++i)
@@ -270,11 +281,11 @@ static int discovery(rtaa_receiver *r)
                 aap_VideoConfig *v = &c->av.video_configs[0];
                 v->has_video_resolution = v->has_video_fps = v->has_margin_width =
                     v->has_margin_height = v->has_dpi = true;
-                v->video_resolution = 2;
+                v->video_resolution = video_resolution(&r->c.geometry);
                 v->video_fps = 1;
                 v->margin_width = r->c.geometry.margin_width;
                 v->margin_height = r->c.geometry.margin_height;
-                v->dpi = 160;
+                v->dpi = r->c.video_dpi ? r->c.video_dpi : 160;
             }
             else
             {
@@ -792,10 +803,9 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         !config->transport.write || !config->transport.now_ms || !config->io_timeout_ms ||
         !config->session_timeout_ms || !config->heartbeat_ms ||
         config->heartbeat_ms >= config->session_timeout_ms ||
-        rtaa_geometry_validate(&config->geometry) || config->geometry.frame_width != 1280 ||
-        config->geometry.frame_height != 720 || config->protocol_minor > 7 ||
-        config->navigation_interval_ms < 0 || !valid_name(config->name) ||
-        (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
+        rtaa_geometry_validate(&config->geometry) || !video_resolution(&config->geometry) ||
+        config->protocol_minor > 7 || config->navigation_interval_ms < 0 ||
+        !valid_name(config->name) || (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
         !valid_name(config->manufacturer) || !valid_name(config->model))
         return RTAA_EINVAL;
     size_t total = sizeof(rtaa_receiver) + rtaa_tls_storage_size();

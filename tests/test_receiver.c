@@ -439,6 +439,33 @@ static void connect(fixture *f, rtaa_receiver *r)
 {
     connect_version(f, r, 1);
 }
+static void test_display_profiles(fixture *f)
+{
+    const uint16_t widths[] = {800, 1280, 1920};
+    const uint16_t heights[] = {480, 720, 1080};
+    for (unsigned index = 0; index < 3; ++index)
+    {
+        rtaa_receiver_config config = configuration(f);
+        config.geometry.frame_width = widths[index];
+        config.geometry.frame_height = heights[index];
+        config.video_dpi = index == 1 ? 0 : 200;
+        rtaa_receiver *receiver;
+        assert(!rtaa_receiver_create(&config, &receiver));
+        connect(f, receiver);
+        aap_Discovery discovery = aap_Discovery_init_zero;
+        pb_istream_t input = pb_istream_from_buffer(f->body, f->body_size);
+        assert(pb_decode(&input, aap_Discovery_fields, &discovery));
+        const aap_VideoConfig *video = &discovery.channels[0].av.video_configs[0];
+        assert(video->has_video_resolution && video->video_resolution == index + 1);
+        assert(video->has_dpi && video->dpi == (index == 1 ? 160u : 200u));
+        assert(discovery.channels[RTAA_INPUT].input.touchscreen.width == widths[index]);
+        assert(discovery.channels[RTAA_INPUT].input.touchscreen.height == heights[index]);
+        rtaa_receiver_destroy(receiver);
+        config.geometry.frame_width++;
+        assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
+        peer_free(&f->server);
+    }
+}
 static void open_channel(fixture *f, rtaa_receiver *r, uint8_t id)
 {
     aap_ChannelOpen v = {-1, id};
@@ -1215,6 +1242,7 @@ int main(void)
 {
     fixture *f = calloc(1, sizeof(*f));
     assert(f);
+    test_display_profiles(f);
     rtaa_receiver *r = create(f);
     connect(f, r);
     open_channel(f, r, 197);

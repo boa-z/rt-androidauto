@@ -21,6 +21,10 @@ The current code implements an experimental AAP receiver profile (1.1 by default
 
 ## Schema profile
 
+Video discovery accepts landscape frames of 800×480, 1280×720 and 1920×1080. The application chooses a geometry its decoder and display can sustain. The same frame dimensions govern touchscreen discovery. `video_dpi` specifies the advertised density, with zero retaining the 160 DPI default. The Host receiver test decodes the discovery response for all three profiles. Actual rendering throughput and phone acceptance require device measurements.
+
+The landscape resolution IDs 1–3 agree across the [AASDK schema at 046b3b3](https://github.com/f1xpl/aasdk/tree/046b3b381595509d0939fa84b14a90978f46ff63/aasdk_proto) and the [Open Android Auto schema at 61eab61](https://github.com/mrmees/open-android-auto/tree/61eab61c5f9968154ff1a80faa8c0a427b208479/oaa/video). Both sources use GPL-3.0-or-later. Their frame-rate enums disagree on the meanings of values 1 and 2. The SDK preserves its existing wire value 1 pending independent trace or phone evidence. Only protocol field values were consulted for these display changes.
+
 `proto/aap.proto` is a bounded subset adapted from Open Android Auto at `61eab61c5f9968154ff1a80faa8c0a427b208479`. nanopb 0.4.9.1 supplies the real C wire codec. Required fields, optional presence bits, signed zigzag ChannelOpen priority, varint bounds, unknown field skipping and bounded repeated arrays are tested. The independent Python protobuf oracle compares 27 message fixtures with the unmodified upstream schema.
 
 This is not a verbatim or complete upstream schema distribution. Message names are shortened, selected enum fields are represented as integer wire values with dispatch validation, unused fields are skipped, the repeated touchscreen capability is emitted as a single message, and arrays/strings have explicit static bounds. Unknown proto2 enum preservation and the full upstream enum semantics are not claimed. The input key list is limited to 32 entries (the legacy eight-key default is retained); discovery advertises at most ten services. A decoder rejects messages exceeding those bounds.
