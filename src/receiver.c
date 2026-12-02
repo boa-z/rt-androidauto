@@ -26,7 +26,8 @@ struct rtaa_receiver
     uint8_t control_data[65536], plain[RTAA_PLAIN_MAX], wire[RTAA_FRAME_MAX + 8];
     uint8_t message[RTAA_PLAIN_MAX], cipher[RTAA_FRAME_MAX];
     uint64_t stage_time, last_rx, ping_time, ping_token;
-    bool ping_pending, mic_open, night_subscribed, driving_subscribed, closed, navigation_enabled;
+    bool ping_pending, mic_open, closed, navigation_enabled;
+    uint32_t sensor_subscriptions;
     uint8_t touch_count;
     aap_TouchLocation contacts[RTAA_MAX_TOUCH_CONTACTS];
     uint32_t bound_keys, pressed_keys;
@@ -93,12 +94,11 @@ static void retire_channel(rtaa_receiver *r, rtaa_role role)
     {
         if (r->c.sink.sensor_stop)
         {
-            if (r->night_subscribed)
-                r->c.sink.sensor_stop(r->c.sink.ctx, 10);
-            if (r->driving_subscribed)
-                r->c.sink.sensor_stop(r->c.sink.ctx, 13);
+            for (unsigned type = 0; type < 32; ++type)
+                if (r->sensor_subscriptions & (UINT32_C(1) << type))
+                    r->c.sink.sensor_stop(r->c.sink.ctx, type);
         }
-        r->night_subscribed = r->driving_subscribed = false;
+        r->sensor_subscriptions = 0;
     }
     c->open = c->setup = c->streaming = c->bound = false;
     c->window = c->outstanding = 0;
@@ -324,9 +324,9 @@ static int discovery(rtaa_receiver *r)
         else if (i == RTAA_SENSOR)
         {
             c->has_sensor = true;
-            c->sensor.sensors_count = 2;
-            c->sensor.sensors[0].type = 10;
-            c->sensor.sensors[1].type = 13;
+            for (unsigned type = 0; type < 32; ++type)
+                if (r->c.sensor_mask & (UINT32_C(1) << type))
+                    c->sensor.sensors[c->sensor.sensors_count++].type = type;
         }
         else if (i == RTAA_MEDIA_INFO)
             c->has_media_info = true;
@@ -650,7 +650,8 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
     {
         aap_SensorStart v = aap_SensorStart_init_zero;
         int rc = decode(aap_SensorStart_fields, &v, p, n);
-        if (rc || v.refresh_interval < 0 || (v.type != 10 && v.type != 13))
+        if (rc || v.refresh_interval < 0 || v.type >= 32 ||
+            !(r->c.sensor_mask & (UINT32_C(1) << v.type)))
             return RTAA_EPROTO;
         if (r->c.sink.sensor_start)
             rc = r->c.sink.sensor_start(r->c.sink.ctx, v.type, v.refresh_interval);
@@ -658,10 +659,7 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
             return rc;
         /* Record ownership before ACK: a write failure must stop a scheduler
          * which was already started, even on its first subscription. */
-        if (v.type == 10)
-            r->night_subscribed = true;
-        else
-            r->driving_subscribed = true;
+        r->sensor_subscriptions |= UINT32_C(1) << v.type;
         return status(r, id, 0x8002, false);
     }
     if (role == RTAA_MIC && message == 0x8005)
@@ -850,6 +848,9 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         return RTAA_EBOUNDS;
     if (config->input_touch_only && config->input_keycode_count)
         return RTAA_EINVAL;
+    if (config->sensor_mask & ~(uint32_t)(RTAA_SENSOR_LOCATION | RTAA_SENSOR_SPEED |
+                                          RTAA_SENSOR_NIGHT | RTAA_SENSOR_DRIVING))
+        return RTAA_EINVAL;
     for (unsigned i = 0; i < config->input_keycode_count; ++i)
     {
         if (!config->input_keycodes[i] || config->input_keycodes[i] > INT32_MAX)
@@ -894,6 +895,8 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         return RTAA_EBOUNDS;
     memset(r, 0, sizeof(*r));
     r->c = *config;
+    if (!r->c.sensor_mask)
+        r->c.sensor_mask = RTAA_SENSOR_NIGHT | RTAA_SENSOR_DRIVING;
     r->closed = true;
     if (!r->c.input_touch_only && !r->c.input_keycode_count)
     {
@@ -1118,27 +1121,56 @@ int rtaa_receiver_rotary(rtaa_receiver *r, int32_t delta, uint64_t us)
         send_pb(r, r->c.channels[RTAA_INPUT].id, 0x8001, aap_InputEvent_fields, &v, true, false);
     return rc ? fail(r, rc) : RTAA_OK;
 }
+static int sensor_event(rtaa_receiver *r, uint32_t mask, const aap_SensorEvent *event)
+{
+    if (!ready(r, RTAA_SENSOR) || !(r->sensor_subscriptions & mask))
+        return RTAA_ESTATE;
+    int rc = send_pb(r, r->c.channels[RTAA_SENSOR].id, 0x8003, aap_SensorEvent_fields, event, true,
+                     false);
+    return rc ? fail(r, rc) : RTAA_OK;
+}
 int rtaa_receiver_night(rtaa_receiver *r, bool night)
 {
-    if (!ready(r, RTAA_SENSOR) || !r->night_subscribed)
-        return RTAA_ESTATE;
     aap_SensorEvent v = aap_SensorEvent_init_zero;
     v.night_count = 1;
     v.night[0].night = night;
-    int rc =
-        send_pb(r, r->c.channels[RTAA_SENSOR].id, 0x8003, aap_SensorEvent_fields, &v, true, false);
-    return rc ? fail(r, rc) : RTAA_OK;
+    return sensor_event(r, RTAA_SENSOR_NIGHT, &v);
 }
 int rtaa_receiver_driving(rtaa_receiver *r, uint32_t restrictions)
 {
-    if (!ready(r, RTAA_SENSOR) || !r->driving_subscribed)
-        return RTAA_ESTATE;
     aap_SensorEvent v = aap_SensorEvent_init_zero;
     v.driving_count = 1;
     v.driving[0].status = restrictions;
-    int rc =
-        send_pb(r, r->c.channels[RTAA_SENSOR].id, 0x8003, aap_SensorEvent_fields, &v, true, false);
-    return rc ? fail(r, rc) : RTAA_OK;
+    return sensor_event(r, RTAA_SENSOR_DRIVING, &v);
+}
+int rtaa_receiver_location(rtaa_receiver *r, const rtaa_location_fix *fix)
+{
+    if (!fix || fix->latitude_e7 < -900000000 || fix->latitude_e7 > 900000000 ||
+        fix->longitude_e7 < -1800000000 || fix->longitude_e7 > 1800000000 ||
+        (fix->has_speed && fix->speed_mm_s < 0) ||
+        (fix->has_bearing &&
+         (fix->bearing_microdegrees < 0 || fix->bearing_microdegrees >= 360000000)))
+        return RTAA_EINVAL;
+    aap_SensorEvent v = aap_SensorEvent_init_zero;
+    v.location_count = 1;
+    v.location[0] = (aap_Location){.latitude = fix->latitude_e7,
+                                   .longitude = fix->longitude_e7,
+                                   .has_accuracy = fix->has_accuracy,
+                                   .accuracy = fix->accuracy_mm,
+                                   .has_altitude = fix->has_altitude,
+                                   .altitude = fix->altitude_cm,
+                                   .has_speed = fix->has_speed,
+                                   .speed = fix->speed_mm_s,
+                                   .has_bearing = fix->has_bearing,
+                                   .bearing = fix->bearing_microdegrees};
+    return sensor_event(r, RTAA_SENSOR_LOCATION, &v);
+}
+int rtaa_receiver_speed(rtaa_receiver *r, int32_t speed_mm_s)
+{
+    aap_SensorEvent v = aap_SensorEvent_init_zero;
+    v.speed_count = 1;
+    v.speed[0].speed = speed_mm_s;
+    return sensor_event(r, RTAA_SENSOR_SPEED, &v);
 }
 int rtaa_receiver_microphone(rtaa_receiver *r, const uint8_t *pcm, size_t n, uint64_t us)
 {

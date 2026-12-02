@@ -144,7 +144,7 @@ static int sensor_start(void *ctx, uint32_t type, int64_t interval)
 static void sensor_stop(void *ctx, uint32_t type)
 {
     fixture *f = ctx;
-    assert(type == 10 || type == 13);
+    assert(type == 1 || type == 3 || type == 10 || type == 13);
     ++f->sensor_stops;
 }
 static int media_status(void *ctx, const rtaa_media_status *v)
@@ -971,6 +971,8 @@ static void test_configurable_input_and_sensors(fixture *f)
     for (unsigned i = 0; i < 31; ++i)
         c.input_keycodes[i] = i + 1;
     c.input_keycodes[31] = 65536; /* exercise bit 31, not an 8-bit key mask */
+    c.sensor_mask =
+        RTAA_SENSOR_LOCATION | RTAA_SENSOR_SPEED | RTAA_SENSOR_DRIVING | RTAA_SENSOR_NIGHT;
     c.sink.sensor_start = sensor_start;
     c.sink.sensor_stop = sensor_stop;
     rtaa_receiver *r;
@@ -981,6 +983,9 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(pb_decode(&in, aap_Discovery_fields, &discovery));
     assert(discovery.channels[RTAA_INPUT].input.keycodes_count == 32);
     assert(discovery.channels[RTAA_INPUT].input.keycodes[31] == 65536);
+    assert(discovery.channels[RTAA_SENSOR].sensor.sensors_count == 4 &&
+           discovery.channels[RTAA_SENSOR].sensor.sensors[0].type == 1 &&
+           discovery.channels[RTAA_SENSOR].sensor.sensors[1].type == 3);
     open_channel(f, r, 87);
     assert(rtaa_receiver_rotary(r, -3, 10) == RTAA_ESTATE);
     aap_Binding binding = aap_Binding_init_zero;
@@ -1011,16 +1016,44 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
     drain(f);
     assert(f->sensor_starts == 2 && !f->sensor_interval);
+    rtaa_location_fix fix = {.latitude_e7 = -350000000,
+                             .longitude_e7 = 1200000000,
+                             .has_altitude = true,
+                             .altitude_cm = -12,
+                             .has_bearing = true};
+    assert(rtaa_receiver_location(r, &fix) == RTAA_ESTATE && !f->writes_size);
+    sensor.type = 1;
+    assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
+    drain(f);
+    assert(!rtaa_receiver_location(r, &fix));
+    drain(f);
+    aap_SensorEvent report = aap_SensorEvent_init_zero;
+    in = pb_istream_from_buffer(f->body, f->body_size);
+    assert(pb_decode(&in, aap_SensorEvent_fields, &report));
+    assert(report.location_count == 1 && report.location[0].latitude == fix.latitude_e7 &&
+           report.location[0].longitude == fix.longitude_e7 && report.location[0].has_altitude &&
+           report.location[0].altitude == -12 && report.location[0].has_bearing &&
+           !report.location[0].bearing && !report.location[0].has_speed);
+    fix.latitude_e7 = INT32_MAX;
+    assert(rtaa_receiver_location(r, &fix) == RTAA_EINVAL && !f->writes_size);
+    sensor.type = 3;
+    assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
+    drain(f);
+    assert(!rtaa_receiver_speed(r, 14500));
+    drain(f);
+    in = pb_istream_from_buffer(f->body, f->body_size);
+    assert(pb_decode(&in, aap_SensorEvent_fields, &report));
+    assert(report.speed_count == 1 && report.speed[0].speed == 14500 && !report.location_count);
     assert(!rtaa_receiver_close_channel(r, RTAA_SENSOR));
     drain(f);
-    assert(f->sensor_stops == 1);
+    assert(f->sensor_stops == 3 && rtaa_receiver_speed(r, 0) == RTAA_ESTATE);
     open_channel(f, r, 201);
     sensor.type = 10;
     f->write_error = RTAA_EIO;
     assert(send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor) == RTAA_EIO);
-    assert(f->sensor_starts == 3 && f->sensor_stops == 2 && f->closed == 1);
+    assert(f->sensor_starts == 5 && f->sensor_stops == 4 && f->closed == 1);
     rtaa_receiver_destroy(r);
-    assert(f->sensor_stops == 2);
+    assert(f->sensor_stops == 4);
     peer_free(&f->server);
     c = configuration(f);
     c.input_keycode_count = 33;

@@ -44,7 +44,8 @@ for name in ["control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "wifi/WifiSecurityResponseMessage", "wifi/WifiInfoRequestMessage",
              "wifi/WifiConnectStatusMessage", "wifi/WifiStartResponseMessage",
              "wifi/WifiPingMessage", "wifi/WifiConnectionRejectionMessage",
-             "wifi/WifiVersionRequestMessage", "wifi/WifiVersionResponseMessage"]:
+             "wifi/WifiVersionRequestMessage", "wifi/WifiVersionResponseMessage",
+             "sensor/SensorEventIndicationMessage"]:
     collect("oaa/" + name + ".proto")
 args.output.mkdir(parents=True, exist_ok=True)
 subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(args.upstream),
@@ -104,6 +105,8 @@ pairs += [
 ]
 pairs += [
     (ours.WifiStart(address="192.168.43.1", port=5288), upstream("wifi.WifiStartRequestMessage", "WifiStartRequest")(ip_address="192.168.43.1", port=5288)),
+    (ours.SensorEvent(location=[ours.Location(latitude=-310000000, longitude=1200000000, accuracy=0, altitude=-120, speed=0, bearing=123000000)], speed=[ours.Speed(speed=12400)]),
+     upstream("sensor.SensorEventIndicationMessage", "SensorEventIndication")(gps_location=[dict(latitude=-310000000, longitude=1200000000, accuracy=0, altitude=-120, speed=0, bearing=123000000)], speed=[dict(speed=12400)])),
     (ours.WifiInfoRequest(), upstream("wifi.WifiInfoRequestMessage", "WifiInfoRequest")()),
     (ours.WifiVersionRequest(major=6, minor=0, frequency_mhz=5180), upstream("wifi.WifiVersionRequestMessage", "WifiVersionRequest")(major_version=6, minor_version=0, supported_channels=[5180])),
     (ours.WifiVersionResponse(major=6, minor=0, status=-1), upstream("wifi.WifiVersionResponseMessage", "WifiVersionResponse")(major_version=6, minor_version=0, version_status=-1)),

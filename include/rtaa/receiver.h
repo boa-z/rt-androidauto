@@ -44,6 +44,20 @@ extern "C"
         RTAA_FAILED
     } rtaa_state;
     typedef struct rtaa_receiver rtaa_receiver;
+    typedef enum
+    {
+        RTAA_SENSOR_LOCATION = 1u << 1,
+        RTAA_SENSOR_SPEED = 1u << 3,
+        RTAA_SENSOR_NIGHT = 1u << 10,
+        RTAA_SENSOR_DRIVING = 1u << 13
+    } rtaa_sensor_mask;
+    typedef struct
+    {
+        int32_t latitude_e7, longitude_e7;
+        bool has_accuracy, has_altitude, has_speed, has_bearing;
+        uint32_t accuracy_mm;
+        int32_t altitude_cm, speed_mm_s, bearing_microdegrees;
+    } rtaa_location_fix;
     /* Text-only media information profile. Strings are UTF-8, at most 255
      * bytes plus NUL. Album art and fields of unknown meaning are skipped.
      * Optional presence is preserved; callbacks receive one update, not a
@@ -94,7 +108,7 @@ extern "C"
         int (*navigation_focus)(void *, unsigned requested);
         void (*voice_session)(void *, bool started);
         void (*battery_status)(void *, const rtaa_battery_status *);
-        /* Optional scheduler seam for Night(10)/DrivingStatus(13). Start/update
+        /* Optional scheduler seam for advertised sensor type IDs. Start/update
          * receives the peer's exact nonnegative interval; stop retires it on
          * channel/session teardown. Supply both callbacks, or neither. */
         int (*sensor_start)(void *, uint32_t type, int64_t refresh_interval);
@@ -146,6 +160,9 @@ extern "C"
         /* Send status/session in the mic open response and announce START.
          * Default uses the legacy session/value layout. Select per peer. */
         bool microphone_status_first;
+        /* Bitwise combination of rtaa_sensor_mask values for RTAA_SENSOR.
+         * Zero preserves the legacy Night and DrivingStatus advertisement. */
+        uint32_t sensor_mask;
     } rtaa_receiver_config;
     typedef struct
     {
@@ -178,6 +195,8 @@ extern "C"
     int rtaa_receiver_rotary(rtaa_receiver *, int32_t delta, uint64_t us);
     int rtaa_receiver_night(rtaa_receiver *, bool night);
     int rtaa_receiver_driving(rtaa_receiver *, uint32_t restrictions);
+    int rtaa_receiver_location(rtaa_receiver *, const rtaa_location_fix *);
+    int rtaa_receiver_speed(rtaa_receiver *, int32_t speed_mm_s);
     int rtaa_receiver_microphone(rtaa_receiver *, const uint8_t *, size_t, uint64_t us);
     int rtaa_receiver_shutdown(rtaa_receiver *);
     /* The negotiated minor is available after VERSION, zero beforehand. */

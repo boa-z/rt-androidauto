@@ -244,7 +244,28 @@ typedef struct _aap_Driving {
     uint32_t status;
 } aap_Driving;
 
+typedef struct _aap_Location {
+    int32_t latitude;
+    int32_t longitude;
+    bool has_accuracy;
+    uint32_t accuracy;
+    bool has_altitude;
+    int32_t altitude;
+    bool has_speed;
+    int32_t speed;
+    bool has_bearing;
+    int32_t bearing;
+} aap_Location;
+
+typedef struct _aap_Speed {
+    int32_t speed;
+} aap_Speed;
+
 typedef struct _aap_SensorEvent {
+    pb_size_t location_count;
+    aap_Location location[1];
+    pb_size_t speed_count;
+    aap_Speed speed[1];
     pb_size_t night_count;
     aap_Night night[1];
     pb_size_t driving_count;
@@ -575,7 +596,9 @@ extern "C" {
 #define aap_SensorStart_init_default             {0, 0}
 #define aap_Night_init_default                   {0}
 #define aap_Driving_init_default                 {0}
-#define aap_SensorEvent_init_default             {0, {aap_Night_init_default}, 0, {aap_Driving_init_default}}
+#define aap_Location_init_default                {0, 0, false, 0, false, 0, false, 0, false, 0}
+#define aap_Speed_init_default                   {0}
+#define aap_SensorEvent_init_default             {0, {aap_Location_init_default}, 0, {aap_Speed_init_default}, 0, {aap_Night_init_default}, 0, {aap_Driving_init_default}}
 #define aap_MicOpen_init_default                 {false, 0, false, 0, false, 0, false, 0}
 #define aap_MicResponse_init_default             {false, 0, false, 0}
 #define aap_MicStatusResponse_init_default       {0, false, 0}
@@ -648,7 +671,9 @@ extern "C" {
 #define aap_SensorStart_init_zero                {0, 0}
 #define aap_Night_init_zero                      {0}
 #define aap_Driving_init_zero                    {0}
-#define aap_SensorEvent_init_zero                {0, {aap_Night_init_zero}, 0, {aap_Driving_init_zero}}
+#define aap_Location_init_zero                   {0, 0, false, 0, false, 0, false, 0, false, 0}
+#define aap_Speed_init_zero                      {0}
+#define aap_SensorEvent_init_zero                {0, {aap_Location_init_zero}, 0, {aap_Speed_init_zero}, 0, {aap_Night_init_zero}, 0, {aap_Driving_init_zero}}
 #define aap_MicOpen_init_zero                    {false, 0, false, 0, false, 0, false, 0}
 #define aap_MicResponse_init_zero                {false, 0, false, 0}
 #define aap_MicStatusResponse_init_zero          {0, false, 0}
@@ -769,6 +794,15 @@ extern "C" {
 #define aap_SensorStart_refresh_interval_tag     2
 #define aap_Night_night_tag                      1
 #define aap_Driving_status_tag                   1
+#define aap_Location_latitude_tag                2
+#define aap_Location_longitude_tag               3
+#define aap_Location_accuracy_tag                4
+#define aap_Location_altitude_tag                5
+#define aap_Location_speed_tag                   6
+#define aap_Location_bearing_tag                 7
+#define aap_Speed_speed_tag                      1
+#define aap_SensorEvent_location_tag             1
+#define aap_SensorEvent_speed_tag                3
 #define aap_SensorEvent_night_tag                10
 #define aap_SensorEvent_driving_tag              13
 #define aap_MicOpen_open_tag                     1
@@ -1104,11 +1138,30 @@ X(a, STATIC,   REQUIRED, UINT32,   status,            1)
 #define aap_Driving_CALLBACK NULL
 #define aap_Driving_DEFAULT NULL
 
+#define aap_Location_FIELDLIST(X, a) \
+X(a, STATIC,   REQUIRED, INT32,    latitude,          2) \
+X(a, STATIC,   REQUIRED, INT32,    longitude,         3) \
+X(a, STATIC,   OPTIONAL, UINT32,   accuracy,          4) \
+X(a, STATIC,   OPTIONAL, INT32,    altitude,          5) \
+X(a, STATIC,   OPTIONAL, INT32,    speed,             6) \
+X(a, STATIC,   OPTIONAL, INT32,    bearing,           7)
+#define aap_Location_CALLBACK NULL
+#define aap_Location_DEFAULT NULL
+
+#define aap_Speed_FIELDLIST(X, a) \
+X(a, STATIC,   REQUIRED, INT32,    speed,             1)
+#define aap_Speed_CALLBACK NULL
+#define aap_Speed_DEFAULT NULL
+
 #define aap_SensorEvent_FIELDLIST(X, a) \
+X(a, STATIC,   REPEATED, MESSAGE,  location,          1) \
+X(a, STATIC,   REPEATED, MESSAGE,  speed,             3) \
 X(a, STATIC,   REPEATED, MESSAGE,  night,            10) \
 X(a, STATIC,   REPEATED, MESSAGE,  driving,          13)
 #define aap_SensorEvent_CALLBACK NULL
 #define aap_SensorEvent_DEFAULT NULL
+#define aap_SensorEvent_location_MSGTYPE aap_Location
+#define aap_SensorEvent_speed_MSGTYPE aap_Speed
 #define aap_SensorEvent_night_MSGTYPE aap_Night
 #define aap_SensorEvent_driving_MSGTYPE aap_Driving
 
@@ -1401,6 +1454,8 @@ extern const pb_msgdesc_t aap_InputEvent_msg;
 extern const pb_msgdesc_t aap_SensorStart_msg;
 extern const pb_msgdesc_t aap_Night_msg;
 extern const pb_msgdesc_t aap_Driving_msg;
+extern const pb_msgdesc_t aap_Location_msg;
+extern const pb_msgdesc_t aap_Speed_msg;
 extern const pb_msgdesc_t aap_SensorEvent_msg;
 extern const pb_msgdesc_t aap_MicOpen_msg;
 extern const pb_msgdesc_t aap_MicResponse_msg;
@@ -1476,6 +1531,8 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_SensorStart_fields &aap_SensorStart_msg
 #define aap_Night_fields &aap_Night_msg
 #define aap_Driving_fields &aap_Driving_msg
+#define aap_Location_fields &aap_Location_msg
+#define aap_Speed_fields &aap_Speed_msg
 #define aap_SensorEvent_fields &aap_SensorEvent_msg
 #define aap_MicOpen_fields &aap_MicOpen_msg
 #define aap_MicResponse_fields &aap_MicResponse_msg
@@ -1535,6 +1592,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_FocusResponse_size                   6
 #define aap_InputChannel_size                    206
 #define aap_InputEvent_size                      168
+#define aap_Location_size                        61
 #define aap_MediaMetadata_size                   774
 #define aap_MediaStatus_size                     276
 #define aap_MicOpen_size                         17
@@ -1566,12 +1624,13 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_RelativeInput_size                   17
 #define aap_RelativeInputs_size                  20
 #define aap_SensorChannel_size                   64
-#define aap_SensorEvent_size                     14
+#define aap_SensorEvent_size                     92
 #define aap_SensorStart_size                     17
 #define aap_Sensor_size                          6
 #define aap_SetupRequest_size                    6
 #define aap_SetupResponse_size                   19
 #define aap_Shutdown_size                        6
+#define aap_Speed_size                           11
 #define aap_Start_size                           17
 #define aap_Status_size                          11
 #define aap_TouchEvent_size                      112

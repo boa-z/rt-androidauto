@@ -111,6 +111,12 @@ PB_BIND(aap_Night, aap_Night, AUTO)
 PB_BIND(aap_Driving, aap_Driving, AUTO)
 
 
+PB_BIND(aap_Location, aap_Location, AUTO)
+
+
+PB_BIND(aap_Speed, aap_Speed, AUTO)
+
+
 PB_BIND(aap_SensorEvent, aap_SensorEvent, AUTO)
 
 

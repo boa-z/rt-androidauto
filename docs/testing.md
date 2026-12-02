@@ -13,7 +13,7 @@ Tests link the actual production C sources, nanopb runtime and mbedTLS. USB and 
 | lwip_socket | TCP exchange over a Host lwIP loopback with the production socket adapter |
 | wireless | RFCOMM bootstrap state transitions, credential exchange, errors and timeout |
 
-Public headers are compiled in separate C and C++ translation units. The Python protobuf oracle compiles pinned upstream schemas and compares 40 message fixtures against the SDK subset, including an indexed release in a five-contact event and both WPP version messages. The format check excludes unmodified third-party and generated code. Regeneration checks use pinned nanopb output byte-for-byte.
+Public headers are compiled in separate C and C++ translation units. The Python protobuf oracle compiles pinned upstream schemas and compares 41 message fixtures against the SDK subset, including an indexed release in a five-contact event, both WPP version messages and a location/speed sensor report. The format check excludes unmodified third-party and generated code. Regeneration checks use pinned nanopb output byte-for-byte.
 
 ## Reproduction
 
