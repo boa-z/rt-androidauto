@@ -85,6 +85,8 @@ extern "C"
          * callback the receiver reports RTAA_AUDIO_FOCUS_LOSS. */
         int (*audio_focus)(void *, unsigned request);
         int (*video_focus)(void *, bool focused);
+        /* With microphone_status_first, ENOTSUP on open rejects the request
+         * without retiring other services. Leave capture closed on rejection. */
         int (*microphone)(void *, bool open, uint32_t rate, bool ec, bool anc);
         void (*state)(void *, rtaa_state, int error);
         /* Return actual navigation owner: native=1, projected=2. Without a

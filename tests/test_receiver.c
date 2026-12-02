@@ -852,15 +852,26 @@ static void test_extension_rejection(fixture *f)
         peer_free(&f->server);
     }
 }
+static int mic_without_ec(void *ctx, bool open, uint32_t rate, bool ec, bool anc)
+{
+    return open && ec ? RTAA_ENOTSUP : mic_sink(ctx, open, rate, ec, anc);
+}
 static void test_status_first_microphone(fixture *f)
 {
     rtaa_receiver_config config = configuration(f);
     config.microphone_status_first = true;
+    config.sink.microphone = mic_without_ec;
     rtaa_receiver *receiver = NULL;
     assert(!rtaa_receiver_create(&config, &receiver));
     connect(f, receiver);
     open_channel(f, receiver, 23);
     const uint8_t open[] = {8, 1}, close[] = {8, 0}, pcm[] = {1, 2};
+    const uint8_t request_ec[] = {8, 1, 24, 1};
+    assert(!send_message(f, receiver, 23, 0x8005, request_ec, sizeof(request_ec)));
+    drain(f);
+    assert(f->channel == 23 && f->message == 0x8006 && f->body_size == 2 && f->body[0] == 8 &&
+           f->body[1] == 1 && !f->mic_changes);
+    assert(rtaa_receiver_microphone(receiver, pcm, sizeof(pcm), 122) == RTAA_ESTATE);
     for (uint8_t session = 1; session <= 2; ++session)
     {
         assert(!send_message(f, receiver, 23, 0x8005, open, sizeof(open)));

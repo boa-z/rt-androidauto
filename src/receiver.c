@@ -679,6 +679,11 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
             if (v.open && c->session == INT32_MAX)
                 return RTAA_EBOUNDS;
             rc = r->c.sink.microphone(r->c.sink.ctx, v.open, 16000, v.ec, v.anc);
+            if (rc == RTAA_ENOTSUP && v.open && r->c.microphone_status_first)
+            {
+                aap_MicStatusResponse rejected = {1, false, 0};
+                return send_pb(r, id, 0x8006, aap_MicStatusResponse_fields, &rejected, true, false);
+            }
             if (rc)
                 return rc;
             r->mic_open = v.open;
