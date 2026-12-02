@@ -975,6 +975,35 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(rtaa_receiver_create(&c, &r) == RTAA_EINVAL);
     peer_free(&f->server);
 }
+static void test_touch_only(fixture *f)
+{
+    rtaa_receiver_config config = configuration(f);
+    config.input_touch_only = true;
+    config.input_keycode_count = 1;
+    config.input_keycodes[0] = 85;
+    rtaa_receiver *receiver = NULL;
+    assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
+    config.input_keycode_count = 0;
+    assert(!rtaa_receiver_create(&config, &receiver));
+    connect(f, receiver);
+    aap_Discovery discovery = aap_Discovery_init_zero;
+    pb_istream_t input = pb_istream_from_buffer(f->body, f->body_size);
+    assert(pb_decode(&input, aap_Discovery_fields, &discovery));
+    assert(discovery.channels[RTAA_INPUT].input.has_touchscreen);
+    assert(!discovery.channels[RTAA_INPUT].input.keycodes_count);
+    open_channel(f, receiver, 87);
+    aap_Binding binding = aap_Binding_init_zero;
+    assert(!send_proto(f, receiver, 87, 0x8002, aap_Binding_fields, &binding));
+    drain(f);
+    assert(rtaa_receiver_key(receiver, 85, true, 1) == RTAA_ENOTSUP);
+    assert(!rtaa_receiver_touch(receiver, 0, 0, config.geometry.viewport_x,
+                                config.geometry.viewport_y, 2));
+    drain(f);
+    assert(!rtaa_receiver_touch_cancel(receiver, 3));
+    drain(f);
+    rtaa_receiver_destroy(receiver);
+    peer_free(&f->server);
+}
 static rtaa_receiver *create_media_info(fixture *f)
 {
     rtaa_receiver_config c = configuration(f);
@@ -1415,6 +1444,7 @@ int main(void)
     test_extension_rejection(f);
     test_fragmented_microphone(f);
     test_configurable_input_and_sensors(f);
+    test_touch_only(f);
     test_media_info(f);
     test_status_services(f);
     free(f);

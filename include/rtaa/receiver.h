@@ -136,6 +136,8 @@ extern "C"
          * Nonnegative int32; no NEXT_TURN_IMAGE capability is advertised. */
         int32_t navigation_interval_ms;
         uint16_t video_dpi;
+        /* Advertise a touchscreen with no keycodes. Requires a zero key count. */
+        bool input_touch_only;
     } rtaa_receiver_config;
     typedef struct
     {

@@ -813,6 +813,8 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
     size_t total = sizeof(rtaa_receiver) + rtaa_tls_storage_size();
     if (config->input_keycode_count > 32)
         return RTAA_EBOUNDS;
+    if (config->input_touch_only && config->input_keycode_count)
+        return RTAA_EINVAL;
     for (unsigned i = 0; i < config->input_keycode_count; ++i)
     {
         if (!config->input_keycodes[i] || config->input_keycodes[i] > INT32_MAX)
@@ -858,7 +860,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
     memset(r, 0, sizeof(*r));
     r->c = *config;
     r->closed = true;
-    if (!r->c.input_keycode_count)
+    if (!r->c.input_touch_only && !r->c.input_keycode_count)
     {
         r->c.input_keycode_count = sizeof(input_keys) / sizeof(input_keys[0]);
         memcpy(r->c.input_keycodes, input_keys, sizeof(input_keys));
