@@ -57,7 +57,8 @@ static int decode(const pb_msgdesc_t *fields, void *out, const uint8_t *data, si
 static void transition(rtaa_receiver *r, rtaa_state state, int error)
 {
     r->state = state;
-    r->stage_time = now(r);
+    if (!r->closed)
+        r->stage_time = now(r);
     if (state == RTAA_CONNECTED)
         r->ping_time = r->stage_time;
     if (r->c.sink.state)
@@ -856,6 +857,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         return RTAA_EBOUNDS;
     memset(r, 0, sizeof(*r));
     r->c = *config;
+    r->closed = true;
     if (!r->c.input_keycode_count)
     {
         r->c.input_keycode_count = sizeof(input_keys) / sizeof(input_keys[0]);
@@ -882,6 +884,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         rtaa_receiver_destroy(r);
         return rc;
     }
+    r->closed = false;
     *out = r;
     return RTAA_OK;
 }
@@ -889,7 +892,7 @@ void rtaa_receiver_destroy(rtaa_receiver *r)
 {
     if (!r)
         return;
-    if (r->state != RTAA_IDLE)
+    if (!r->closed)
         retire(r);
     rtaa_tls_destroy(r->tls);
     for (unsigned i = 0; i < RTAA_ROLE_COUNT; ++i)

@@ -141,6 +141,9 @@ extern "C"
     {
         uint64_t messages, video_bytes, audio_bytes, microphone_bytes, acks, errors;
     } rtaa_statistics;
+    /* On successful creation the receiver owns the transport, including before
+     * start. Destroy or terminal shutdown retires it once. On failure the caller
+     * retains the transport. No transport callback runs after close. */
     int rtaa_receiver_create(const rtaa_receiver_config *, rtaa_receiver **);
     void rtaa_receiver_destroy(rtaa_receiver *);
     int rtaa_receiver_start(rtaa_receiver *);

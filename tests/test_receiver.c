@@ -17,7 +17,7 @@ typedef struct
     uint16_t message;
     uint64_t time;
     unsigned starts, stops, media, cancelled, closed, mic_changes;
-    bool reject;
+    bool reject, transport_closed;
     int write_error;
     size_t fail_after_bytes;
     unsigned fragments, navigation_requests, voice_changes, batteries;
@@ -43,6 +43,7 @@ typedef struct
 } fixture;
 static uint64_t milliseconds(void *ctx)
 {
+    assert(!((fixture *)ctx)->transport_closed);
     return ((fixture *)ctx)->time;
 }
 static int write_transport(void *ctx, const uint8_t *p, size_t n, uint32_t timeout)
@@ -68,6 +69,8 @@ static void cancel_transport(void *ctx)
 }
 static void close_transport(void *ctx)
 {
+    assert(!((fixture *)ctx)->transport_closed);
+    ((fixture *)ctx)->transport_closed = true;
     ++((fixture *)ctx)->closed;
 }
 static int start_sink(void *ctx, rtaa_role role, uint32_t rate, uint8_t channels, uint8_t bits)
@@ -517,6 +520,7 @@ static int connector_open(void *ctx, uint32_t remaining, rtaa_transport *out)
     peer_init(&f->f->server);
     rtaa_parser_reset(&f->f->parser);
     f->f->writes_size = 0;
+    f->f->transport_closed = false;
     *out = (rtaa_transport){f->f,           NULL, write_transport, milliseconds, cancel_transport,
                             close_transport};
     return RTAA_OK;
@@ -1249,6 +1253,10 @@ int main(void)
     fixture *f = calloc(1, sizeof(*f));
     assert(f);
     test_display_profiles(f);
+    rtaa_receiver *idle = create(f);
+    rtaa_receiver_destroy(idle);
+    assert(f->closed == 1 && f->cancelled == 1 && !f->writes_size);
+    peer_free(&f->server);
     rtaa_receiver *r = create(f);
     connect(f, r);
     open_channel(f, r, 197);
