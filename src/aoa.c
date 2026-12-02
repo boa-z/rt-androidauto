@@ -98,8 +98,11 @@ int rtaa_aoa_bind(rtaa_aoa *a, uint16_t vid, uint16_t pid, const uint8_t *d, siz
         }
         else if (p[1] == 5 && match)
         {
-            if (p[0] < 7 || (p[3] & 3) != 2 || !(p[2] & 15) || (p[2] & 0x70) ||
-                !(p[4] | ((unsigned)p[5] << 8)))
+            if (p[0] < 7 || (p[3] & 3) != 2 || !(p[2] & 15) || (p[2] & 0x70))
+                return RTAA_EPROTO;
+            unsigned packet = p[4] | ((unsigned)p[5] << 8);
+            if (packet != 8 && packet != 16 && packet != 32 && packet != 64 && packet != 512 &&
+                packet != 1024)
                 return RTAA_EPROTO;
             ++endpoints;
             if (p[2] & 0x80)

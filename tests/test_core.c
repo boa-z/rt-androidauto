@@ -155,6 +155,11 @@ static void aoa(void)
     assert(rtaa_aoa_bind(&a, 0x18d1, 0x2d00, descriptor, sizeof(descriptor), 300) == RTAA_EPROTO);
     assert(!a.endpoint_in && !a.endpoint_out && a.state == RTAA_AOA_DETACHED);
     descriptor[13] = 2;
+    descriptor[23] = 0x08;
+    assert(rtaa_aoa_bind(&a, 0x18d1, 0x2d00, descriptor, sizeof(descriptor), 300) == RTAA_EPROTO);
+    descriptor[23] = 4;
+    assert(!rtaa_aoa_bind(&a, 0x18d1, 0x2d00, descriptor, sizeof(descriptor), 300));
+    rtaa_aoa_detach(&a);
     descriptor[18] = 0;
     assert(rtaa_aoa_bind(&a, 0x18d1, 0x2d00, descriptor, sizeof(descriptor), 300) == RTAA_EPROTO);
     a.state = RTAA_AOA_REENUMERATING;

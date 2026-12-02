@@ -17,6 +17,8 @@ These ten repositories were cloned under `C:\Project\Carplay\references` for loc
 
 ## Reuse decision
 
+For the shared D213 AOA adapters, two independent host implementations send the same first four identification strings with request 52, in order: `Android`, `Android Auto`, `Android Auto`, `2.0.1`. The Demo supplies its own URI and serial. Only these protocol values were used. The C control-transfer and re-enumeration logic remains in the SDK and platform adapters. Sources: [AASDK 046b3b3, GPL-3.0-or-later](https://github.com/f1xpl/aasdk/blob/046b3b381595509d0939fa84b14a90978f46ff63/src/USB/AccessoryModeQueryFactory.cpp) and [android-auto-headunit 2ea40c4, AGPL-3.0](https://github.com/harryjph/android-auto-headunit/blob/2ea40c47492b6ea9626a27516b6f064ff20947d8/app/src/main/java/info/anodsplace/headunit/connection/UsbAccessoryMode.kt).
+
 The implementation reuses nanopb's existing tested C codec directly and adapts the community protocol definitions instead of inventing a new serialization implementation. AAP framing is a C11 adaptation of the small AllPlay implementation with the original sources and notices retained. mbedTLS supplies the actual cryptography and TLS state machine. The product SDK's combined license is GPL-3.0-only; there was no attempt to select a permissive license by rewriting licensed material.
 
 The full AASDK, OpenAuto and Rust applications were not copied wholesale because their scheduler, language runtime and media/platform dependencies do not fit the requested C11 portable core directly. Their richer state machines remain important follow-up references. This first receiver dispatcher is deliberately smaller and does not claim their feature completeness, reliability history or modern compatibility.
