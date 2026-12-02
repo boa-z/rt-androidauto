@@ -141,6 +141,39 @@ int main(void)
         for (size_t i = 0; i < sizeof(w.key); ++i)
             assert(w.key[i] == 0);
     }
+    static const uint8_t version[] = {0, 7, 0, 4, 8, 6, 16, 0, 32, 0xbc, 0x28};
+    for (unsigned scenario = 0; scenario < 4; ++scenario)
+    {
+        mock peer = {.chunk = 1};
+        rtaa_wireless session;
+        rtaa_transport stream = {&peer, read_bytes, write_bytes, clock_ms, cancel, close_io};
+        rtaa_wireless_config settings = config();
+        assert(!rtaa_wireless_begin_versioned(&session, &stream, &settings, 5180, status, &peer));
+        pump(&session, 16);
+        assert(peer.out_size == sizeof(version) && !memcmp(peer.out, version, sizeof(version)));
+        uint8_t reply[] = {8, 6, 16, 0, 32, 0};
+        if (scenario == 1)
+            reply[5] = 1;
+        if (scenario == 2)
+            reply[1] = 5;
+        incoming(&peer, scenario == 3 ? 2 : 5, reply, sizeof(reply));
+        pump(&session, 9);
+        if (scenario == 0)
+        {
+            pump(&session, 32);
+            assert(peer.events == 1 && peer.id == 5 && peer.has_status && !peer.status);
+            assert(peer.out_size == sizeof(version) + sizeof(start));
+            assert(!memcmp(peer.out + sizeof(version), start, sizeof(start)));
+        }
+        else
+        {
+            assert(rtaa_wireless_poll(&session, 10) ==
+                   (scenario == 3 ? RTAA_EPROTO : RTAA_ENOTSUP));
+            assert(peer.out_size == sizeof(version));
+        }
+        rtaa_wireless_close(&session);
+        assert(peer.cancels == 1 && peer.closes == 1);
+    }
     mock m = {.chunk = 4096};
     rtaa_wireless w;
     begin(&w, &m);

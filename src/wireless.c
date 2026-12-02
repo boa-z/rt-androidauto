@@ -74,15 +74,22 @@ static int queue(rtaa_wireless *w, uint16_t id, const pb_msgdesc_t *fields, cons
     w->sending = id;
     return RTAA_OK;
 }
-int rtaa_wireless_begin(rtaa_wireless *w, const rtaa_transport *io, const rtaa_wireless_config *c,
-                        rtaa_wireless_status_fn status, void *ctx)
+static int queue_start(rtaa_wireless *w)
+{
+    aap_WifiStart start = aap_WifiStart_init_zero;
+    strcpy(start.address, w->address);
+    start.port = w->port;
+    w->state = RTAA_WIRELESS_WAIT_INFO;
+    return queue(w, 1, aap_WifiStart_fields, &start);
+}
+static int begin(rtaa_wireless *w, const rtaa_transport *io, const rtaa_wireless_config *c,
+                 uint16_t frequency, rtaa_wireless_status_fn status, void *ctx)
 {
     if (!w || !io || !io->read || !io->write || !io->now_ms || !io->cancel || !io->close ||
         !valid(c))
         return RTAA_EINVAL;
     memset(w, 0, sizeof(*w));
     w->io = *io;
-    w->state = RTAA_WIRELESS_WAIT_INFO;
     w->status = status;
     w->status_ctx = ctx;
     w->timeout_ms = c->timeout_ms;
@@ -91,10 +98,26 @@ int rtaa_wireless_begin(rtaa_wireless *w, const rtaa_transport *io, const rtaa_w
     strcpy(w->key, c->key);
     strcpy(w->bssid, c->bssid);
     w->dynamic_ap = c->dynamic_ap;
-    aap_WifiStart start = aap_WifiStart_init_zero;
-    strcpy(start.address, c->address);
-    start.port = c->port;
-    return queue(w, 1, aap_WifiStart_fields, &start);
+    strcpy(w->address, c->address);
+    w->port = c->port;
+    if (!frequency)
+        return queue_start(w);
+    aap_WifiVersionRequest request = {.major = 6, .minor = 0, .frequency_mhz = frequency};
+    w->state = RTAA_WIRELESS_WAIT_VERSION;
+    return queue(w, 4, aap_WifiVersionRequest_fields, &request);
+}
+int rtaa_wireless_begin(rtaa_wireless *w, const rtaa_transport *io, const rtaa_wireless_config *c,
+                        rtaa_wireless_status_fn status, void *ctx)
+{
+    return begin(w, io, c, 0, status, ctx);
+}
+int rtaa_wireless_begin_versioned(rtaa_wireless *w, const rtaa_transport *io,
+                                  const rtaa_wireless_config *c, uint16_t frequency_mhz,
+                                  rtaa_wireless_status_fn status, void *ctx)
+{
+    if (!frequency_mhz)
+        return RTAA_EINVAL;
+    return begin(w, io, c, frequency_mhz, status, ctx);
 }
 static bool decode(const pb_msgdesc_t *fields, void *msg, const uint8_t *p, size_t n)
 {
@@ -103,6 +126,8 @@ static bool decode(const pb_msgdesc_t *fields, void *msg, const uint8_t *p, size
 }
 static int dispatch(rtaa_wireless *w, uint16_t id, const uint8_t *p, size_t n)
 {
+    if (w->state == RTAA_WIRELESS_WAIT_VERSION && id != 5 && id != 8 && id != 9 && id != 10)
+        return fail(w, RTAA_EPROTO);
     switch (id)
     {
     case 2:
@@ -122,6 +147,20 @@ static int dispatch(rtaa_wireless *w, uint16_t id, const uint8_t *p, size_t n)
         for (size_t i = 0; i < sizeof(c.key); ++i)
             key[i] = 0;
         return rc;
+    }
+    case 5:
+    {
+        if (w->state != RTAA_WIRELESS_WAIT_VERSION)
+            return fail(w, RTAA_ENOTSUP);
+        aap_WifiVersionResponse response = aap_WifiVersionResponse_init_zero;
+        if (!decode(aap_WifiVersionResponse_fields, &response, p, n) || !response.has_major ||
+            !response.has_minor || !response.has_status)
+            break;
+        if (w->status)
+            w->status(w->status_ctx, id, true, response.status, NULL);
+        if (response.major != 6 || response.minor != 0 || response.status != 0)
+            return fail(w, RTAA_ENOTSUP);
+        return queue_start(w);
     }
     case 6:
     {
@@ -170,7 +209,8 @@ int rtaa_wireless_poll(rtaa_wireless *w, uint32_t timeout)
         return RTAA_EINVAL;
     if (w->state == RTAA_WIRELESS_FAILED)
         return w->error;
-    if (w->state != RTAA_WIRELESS_WAIT_INFO && w->state != RTAA_WIRELESS_WAIT_TCP)
+    if (w->state != RTAA_WIRELESS_WAIT_INFO && w->state != RTAA_WIRELESS_WAIT_TCP &&
+        w->state != RTAA_WIRELESS_WAIT_VERSION)
         return RTAA_ESTATE;
     uint64_t elapsed = w->io.now_ms(w->io.ctx) - w->started;
     if (elapsed >= w->timeout_ms)

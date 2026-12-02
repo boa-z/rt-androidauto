@@ -14,7 +14,8 @@ extern "C"
         RTAA_WIRELESS_WAIT_INFO,
         RTAA_WIRELESS_WAIT_TCP,
         RTAA_WIRELESS_FAILED,
-        RTAA_WIRELESS_CLOSED
+        RTAA_WIRELESS_CLOSED,
+        RTAA_WIRELESS_WAIT_VERSION
     } rtaa_wireless_state;
     typedef struct
     {
@@ -42,15 +43,23 @@ extern "C"
         bool dynamic_ap;
         uint16_t sending;
         int error;
+        char address[16];
+        uint16_t port;
     } rtaa_wireless;
     /* Dongle bootstrap dialect: 1=start, 2=info request, 3=credentials,
      * 6=connect status, 7=start response, 8/9=ping, 10=rejection.
      * Platform must expose the UUID via SDP and provide an authenticated,
      * encrypted RFCOMM stream, plus a live WPA2 AP and TCP listener first.
      * The object takes stream ownership ONLY on successful begin. No heap use.
-     * Version negotiation/setup-info (4/5/11) is explicitly unsupported. */
+     * This entry point starts directly with message 1. */
     int rtaa_wireless_begin(rtaa_wireless *, const rtaa_transport *, const rtaa_wireless_config *,
                             rtaa_wireless_status_fn, void *);
+    /* Probe WPP 6.0 using the active AP's frequency in MHz. Wait for a matching
+     * version response (5) before advertising the TCP endpoint. Setup-info (11)
+     * is unsupported. Ownership and deadline match rtaa_wireless_begin. */
+    int rtaa_wireless_begin_versioned(rtaa_wireless *, const rtaa_transport *,
+                                      const rtaa_wireless_config *, uint16_t frequency_mhz,
+                                      rtaa_wireless_status_fn, void *);
     /* Bounded one-read or one-write operation. Zero I/O progress is AGAIN;
      * the session deadline still expires. WAIT_TCP is not a completed session. */
     int rtaa_wireless_poll(rtaa_wireless *, uint32_t io_timeout_ms);

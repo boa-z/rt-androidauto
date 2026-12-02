@@ -43,7 +43,8 @@ for name in ["control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "navigation/InstrumentClusterMessages", "wifi/WifiStartRequestMessage",
              "wifi/WifiSecurityResponseMessage", "wifi/WifiInfoRequestMessage",
              "wifi/WifiConnectStatusMessage", "wifi/WifiStartResponseMessage",
-             "wifi/WifiPingMessage", "wifi/WifiConnectionRejectionMessage"]:
+             "wifi/WifiPingMessage", "wifi/WifiConnectionRejectionMessage",
+             "wifi/WifiVersionRequestMessage", "wifi/WifiVersionResponseMessage"]:
     collect("oaa/" + name + ".proto")
 args.output.mkdir(parents=True, exist_ok=True)
 subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(args.upstream),
@@ -104,6 +105,8 @@ pairs += [
 pairs += [
     (ours.WifiStart(address="192.168.43.1", port=5288), upstream("wifi.WifiStartRequestMessage", "WifiStartRequest")(ip_address="192.168.43.1", port=5288)),
     (ours.WifiInfoRequest(), upstream("wifi.WifiInfoRequestMessage", "WifiInfoRequest")()),
+    (ours.WifiVersionRequest(major=6, minor=0, frequency_mhz=5180), upstream("wifi.WifiVersionRequestMessage", "WifiVersionRequest")(major_version=6, minor_version=0, supported_channels=[5180])),
+    (ours.WifiVersionResponse(major=6, minor=0, status=-1), upstream("wifi.WifiVersionResponseMessage", "WifiVersionResponse")(major_version=6, minor_version=0, version_status=-1)),
     (ours.WifiCredentials(ssid="AA-test", key="12345678", bssid="02:11:22:33:44:55", security=8, access_point_type=1), upstream("wifi.WifiSecurityResponseMessage", "WifiSecurityResponse")(ssid="AA-test", key="12345678", bssid="02:11:22:33:44:55", security_mode=8, access_point_type=1)),
     (ours.WifiConnectStatus(state=-1, text="failed"), upstream("wifi.WifiConnectStatusMessage", "WifiConnectStatus")(state=-1, status_text="failed")),
     (ours.WifiStartResponse(address="192.168.43.1", port=5288, status=1), upstream("wifi.WifiStartResponseMessage", "WifiStartResponse")(ip_address="192.168.43.1", port=5288, status=1)),

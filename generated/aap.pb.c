@@ -201,6 +201,12 @@ PB_BIND(aap_NavigationTurn, aap_NavigationTurn, AUTO)
 PB_BIND(aap_WifiStart, aap_WifiStart, AUTO)
 
 
+PB_BIND(aap_WifiVersionRequest, aap_WifiVersionRequest, AUTO)
+
+
+PB_BIND(aap_WifiVersionResponse, aap_WifiVersionResponse, AUTO)
+
+
 PB_BIND(aap_WifiInfoRequest, aap_WifiInfoRequest, AUTO)
 
 

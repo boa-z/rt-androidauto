@@ -481,6 +481,21 @@ typedef struct _aap_WifiStart {
     uint32_t port;
 } aap_WifiStart;
 
+typedef struct _aap_WifiVersionRequest {
+    int32_t major;
+    int32_t minor;
+    int32_t frequency_mhz;
+} aap_WifiVersionRequest;
+
+typedef struct _aap_WifiVersionResponse {
+    bool has_major;
+    int32_t major;
+    bool has_minor;
+    int32_t minor;
+    bool has_status;
+    int32_t status;
+} aap_WifiVersionResponse;
+
 typedef struct _aap_WifiInfoRequest {
     char dummy_field;
 } aap_WifiInfoRequest;
@@ -590,6 +605,8 @@ extern "C" {
 #define aap_NavigationPosition_init_default      {false, aap_NavStepDistance_init_default, 0, {aap_NavDestinationDistance_init_default, aap_NavDestinationDistance_init_default}, false, aap_NavText_init_default}
 #define aap_NavigationTurn_init_default          {false, "", false, 0, false, 0, false, 0, false, 0}
 #define aap_WifiStart_init_default               {"", 0}
+#define aap_WifiVersionRequest_init_default      {0, 0, 0}
+#define aap_WifiVersionResponse_init_default     {false, 0, false, 0, false, 0}
 #define aap_WifiInfoRequest_init_default         {0}
 #define aap_WifiCredentials_init_default         {"", "", "", 0, 0}
 #define aap_WifiConnectStatus_init_default       {false, 0, false, ""}
@@ -661,6 +678,8 @@ extern "C" {
 #define aap_NavigationPosition_init_zero         {false, aap_NavStepDistance_init_zero, 0, {aap_NavDestinationDistance_init_zero, aap_NavDestinationDistance_init_zero}, false, aap_NavText_init_zero}
 #define aap_NavigationTurn_init_zero             {false, "", false, 0, false, 0, false, 0, false, 0}
 #define aap_WifiStart_init_zero                  {"", 0}
+#define aap_WifiVersionRequest_init_zero         {0, 0, 0}
+#define aap_WifiVersionResponse_init_zero        {false, 0, false, 0, false, 0}
 #define aap_WifiInfoRequest_init_zero            {0}
 #define aap_WifiCredentials_init_zero            {"", "", "", 0, 0}
 #define aap_WifiConnectStatus_init_zero          {false, 0, false, ""}
@@ -824,6 +843,12 @@ extern "C" {
 #define aap_NavigationTurn_distance_unit_tag     6
 #define aap_WifiStart_address_tag                1
 #define aap_WifiStart_port_tag                   2
+#define aap_WifiVersionRequest_major_tag         1
+#define aap_WifiVersionRequest_minor_tag         2
+#define aap_WifiVersionRequest_frequency_mhz_tag 4
+#define aap_WifiVersionResponse_major_tag        1
+#define aap_WifiVersionResponse_minor_tag        2
+#define aap_WifiVersionResponse_status_tag       4
 #define aap_WifiCredentials_ssid_tag             1
 #define aap_WifiCredentials_key_tag              2
 #define aap_WifiCredentials_bssid_tag            3
@@ -1290,6 +1315,20 @@ X(a, STATIC,   REQUIRED, UINT32,   port,              2)
 #define aap_WifiStart_CALLBACK NULL
 #define aap_WifiStart_DEFAULT NULL
 
+#define aap_WifiVersionRequest_FIELDLIST(X, a) \
+X(a, STATIC,   REQUIRED, INT32,    major,             1) \
+X(a, STATIC,   REQUIRED, INT32,    minor,             2) \
+X(a, STATIC,   REQUIRED, INT32,    frequency_mhz,     4)
+#define aap_WifiVersionRequest_CALLBACK NULL
+#define aap_WifiVersionRequest_DEFAULT NULL
+
+#define aap_WifiVersionResponse_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, INT32,    major,             1) \
+X(a, STATIC,   OPTIONAL, INT32,    minor,             2) \
+X(a, STATIC,   OPTIONAL, INT32,    status,            4)
+#define aap_WifiVersionResponse_CALLBACK NULL
+#define aap_WifiVersionResponse_DEFAULT NULL
+
 #define aap_WifiInfoRequest_FIELDLIST(X, a) \
 
 #define aap_WifiInfoRequest_CALLBACK NULL
@@ -1392,6 +1431,8 @@ extern const pb_msgdesc_t aap_NavDestinationDistance_msg;
 extern const pb_msgdesc_t aap_NavigationPosition_msg;
 extern const pb_msgdesc_t aap_NavigationTurn_msg;
 extern const pb_msgdesc_t aap_WifiStart_msg;
+extern const pb_msgdesc_t aap_WifiVersionRequest_msg;
+extern const pb_msgdesc_t aap_WifiVersionResponse_msg;
 extern const pb_msgdesc_t aap_WifiInfoRequest_msg;
 extern const pb_msgdesc_t aap_WifiCredentials_msg;
 extern const pb_msgdesc_t aap_WifiConnectStatus_msg;
@@ -1465,6 +1506,8 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_NavigationPosition_fields &aap_NavigationPosition_msg
 #define aap_NavigationTurn_fields &aap_NavigationTurn_msg
 #define aap_WifiStart_fields &aap_WifiStart_msg
+#define aap_WifiVersionRequest_fields &aap_WifiVersionRequest_msg
+#define aap_WifiVersionResponse_fields &aap_WifiVersionResponse_msg
 #define aap_WifiInfoRequest_fields &aap_WifiInfoRequest_msg
 #define aap_WifiCredentials_fields &aap_WifiCredentials_msg
 #define aap_WifiConnectStatus_fields &aap_WifiConnectStatus_msg
@@ -1545,6 +1588,8 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_WifiRejection_size                   11
 #define aap_WifiStartResponse_size               87
 #define aap_WifiStart_size                       23
+#define aap_WifiVersionRequest_size              33
+#define aap_WifiVersionResponse_size             33
 
 #ifdef __cplusplus
 } /* extern "C" */

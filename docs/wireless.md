@@ -26,7 +26,10 @@ Frames contain a 2-byte big-endian **protobuf payload** length followed by a
 | 7 | Start response, raw signed int32 status field 3; never redirects TCP |
 | 8/9 | Ping request/response, optional int64 timestamp echoed |
 | 10 | Explicit connection rejection terminates with a security error |
-| 4/5/11, others | Explicit `RTAA_ENOTSUP`; modern setup/version profile pending |
+| 4/5 | Optional WPP 6.0 probe and version response, enabled with `rtaa_wireless_begin_versioned` |
+| 11 | Setup-info remains unsupported |
+
+Pass the active AP's frequency in MHz (for example 5180 for channel 36) to `rtaa_wireless_begin_versioned`. The receiver sends message 4 before the TCP endpoint. It accepts a 6.0 reply with explicit status 0 under the LIVI numbering, then sends message 1 and continues with the existing credentials exchange. Other versions or statuses terminate the attempt. Peers that omit message 5 reach the original session deadline. Select the existing `rtaa_wireless_begin` for a known start-first peer. The field numbers and single-frequency wire vector were checked against Open Android Auto and [LIVI 83f80d5, GPL-3.0-or-later with project NOTICE](https://github.com/f-io/LIVI/blob/83f80d558cc83fb11cbbf21f68ae89f981830d0c/native/crates/livi-aa/src/wpp.rs). No LIVI runtime code was imported. This opt-in exchange has only Host coverage.
 
 This uses **WifiSecurityResponse**, not the unrelated WifiInfoResponse field
 layout. The pinned Prodigy labels for IDs 6/7 conflict with the above dialect;
@@ -51,9 +54,8 @@ fallback credentials, dummy addresses, test keys or trust-all TLS defaults.
 
 Tests exercise byte-at-a-time and larger fragments, backpressure, duplicate info,
 coalesced messages, raw statuses, ping, rejection, malformed/oversized messages,
-unsupported version negotiation, timeout, close ownership and invalid settings.
-Seven independent upstream protobuf fixtures cover the new schemas; the total
-oracle now has 34 fixtures. Host tests do not establish wireless interoperability.
+version mismatch, premature credentials requests, timeout, close ownership and invalid settings.
+Nine wireless fixtures compare against the upstream protobuf definitions.
 
 SDP, persistent bonds, pairing UI, real HFP, AP regulatory/channel policy, DHCP,
 TCP and reconnect behavior are platform responsibilities. In particular, a phone
