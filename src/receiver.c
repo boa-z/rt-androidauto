@@ -1052,7 +1052,14 @@ int rtaa_receiver_touch_cancel(rtaa_receiver *r, uint64_t us)
     }
     return RTAA_OK;
 }
-int rtaa_receiver_key(rtaa_receiver *r, uint32_t key, bool pressed, uint64_t us)
+enum button_action
+{
+    BUTTON_UP,
+    BUTTON_DOWN,
+    BUTTON_REPEAT,
+    BUTTON_LONG_PRESS
+};
+static int button_event(rtaa_receiver *r, uint32_t key, enum button_action action, uint64_t us)
 {
     if (!ready(r, RTAA_INPUT) || !r->channels[RTAA_INPUT].bound)
         return RTAA_ESTATE;
@@ -1061,23 +1068,38 @@ int rtaa_receiver_key(rtaa_receiver *r, uint32_t key, bool pressed, uint64_t us)
         return RTAA_ENOTSUP;
     if (key == 65536)
         return RTAA_EINVAL; /* Rotary is a relative axis, not a button. */
-    if (((r->pressed_keys & mask) != 0) == pressed)
+    bool held = (r->pressed_keys & mask) != 0;
+    if (held != (action == BUTTON_UP || action == BUTTON_REPEAT))
         return RTAA_ESTATE;
     aap_InputEvent v = aap_InputEvent_init_zero;
     v.timestamp = us;
     v.has_button = true;
     v.button.buttons_count = 1;
     v.button.buttons[0].keycode = key;
-    v.button.buttons[0].pressed = pressed;
+    v.button.buttons[0].pressed = action != BUTTON_UP;
+    v.button.buttons[0].has_long_press = v.button.buttons[0].long_press =
+        action == BUTTON_LONG_PRESS;
     int rc =
         send_pb(r, r->c.channels[RTAA_INPUT].id, 0x8001, aap_InputEvent_fields, &v, true, false);
     if (rc)
         return fail(r, rc);
-    if (pressed)
+    if (action == BUTTON_DOWN)
         r->pressed_keys |= mask;
-    else
+    else if (action == BUTTON_UP)
         r->pressed_keys &= ~mask;
     return RTAA_OK;
+}
+int rtaa_receiver_key(rtaa_receiver *r, uint32_t key, bool pressed, uint64_t us)
+{
+    return button_event(r, key, pressed ? BUTTON_DOWN : BUTTON_UP, us);
+}
+int rtaa_receiver_key_repeat(rtaa_receiver *r, uint32_t key, uint64_t us)
+{
+    return button_event(r, key, BUTTON_REPEAT, us);
+}
+int rtaa_receiver_key_long_press(rtaa_receiver *r, uint32_t key, uint64_t us)
+{
+    return button_event(r, key, BUTTON_LONG_PRESS, us);
 }
 int rtaa_receiver_rotary(rtaa_receiver *r, int32_t delta, uint64_t us)
 {

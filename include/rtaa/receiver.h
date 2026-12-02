@@ -169,8 +169,12 @@ extern "C"
      * No active gesture is an idempotent success. */
     int rtaa_receiver_touch_cancel(rtaa_receiver *, uint64_t us);
     /* Only keys acknowledged by InputBinding may be sent. Each press requires
-     * a matching release; repeats are not implemented by this profile. */
+     * a matching release. Duplicate transitions are rejected. */
     int rtaa_receiver_key(rtaa_receiver *, uint32_t keycode, bool pressed, uint64_t us);
+    /* Repeat an already held key, retaining its down state until the normal release. */
+    int rtaa_receiver_key_repeat(rtaa_receiver *, uint32_t keycode, uint64_t us);
+    /* Report a completed long press on an idle key in one event. No release follows. */
+    int rtaa_receiver_key_long_press(rtaa_receiver *, uint32_t keycode, uint64_t us);
     int rtaa_receiver_rotary(rtaa_receiver *, int32_t delta, uint64_t us);
     int rtaa_receiver_night(rtaa_receiver *, bool night);
     int rtaa_receiver_driving(rtaa_receiver *, uint32_t restrictions);

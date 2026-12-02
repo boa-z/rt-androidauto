@@ -1469,9 +1469,27 @@ int main(void)
     assert(input.touch.action == 1 && input.touch.locations[0].pointer_id == 7);
     assert(rtaa_receiver_key(r, 3, true, 105) == RTAA_ENOTSUP && !f->writes_size);
     assert(rtaa_receiver_key(r, 4, false, 105) == RTAA_ESTATE && !f->writes_size);
+    assert(rtaa_receiver_key_repeat(r, 4, 105) == RTAA_ESTATE && !f->writes_size);
+    assert(!rtaa_receiver_key_long_press(r, 4, 106));
+    drain(f);
+    input = (aap_InputEvent)aap_InputEvent_init_zero;
+    in = pb_istream_from_buffer(f->body, f->body_size);
+    assert(pb_decode(&in, aap_InputEvent_fields, &input));
+    assert(input.timestamp == 106 && input.has_button && input.button.buttons_count == 1 &&
+           input.button.buttons[0].keycode == 4 && input.button.buttons[0].pressed &&
+           input.button.buttons[0].has_long_press && input.button.buttons[0].long_press);
+    assert(rtaa_receiver_key(r, 4, false, 107) == RTAA_ESTATE && !f->writes_size);
     assert(!rtaa_receiver_key(r, 4, true, 100));
     drain(f);
     assert(rtaa_receiver_key(r, 4, true, 101) == RTAA_ESTATE && !f->writes_size);
+    assert(rtaa_receiver_key_long_press(r, 4, 101) == RTAA_ESTATE && !f->writes_size);
+    assert(!rtaa_receiver_key_repeat(r, 4, 101));
+    drain(f);
+    input = (aap_InputEvent)aap_InputEvent_init_zero;
+    in = pb_istream_from_buffer(f->body, f->body_size);
+    assert(pb_decode(&in, aap_InputEvent_fields, &input));
+    assert(input.timestamp == 101 && input.button.buttons[0].pressed &&
+           !input.button.buttons[0].has_long_press);
     assert(!rtaa_receiver_key(r, 4, false, 102));
     drain(f);
     open_channel(f, r, 201);
