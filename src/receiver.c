@@ -58,6 +58,8 @@ static void transition(rtaa_receiver *r, rtaa_state state, int error)
 {
     r->state = state;
     r->stage_time = now(r);
+    if (state == RTAA_CONNECTED)
+        r->ping_time = r->stage_time;
     if (r->c.sink.state)
         r->c.sink.state(r->c.sink.ctx, state, error);
 }

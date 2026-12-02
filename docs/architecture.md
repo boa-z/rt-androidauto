@@ -1,6 +1,6 @@
 # Architecture
 
-The core is a caller-driven C11 library. The byte transport is shared by wired USB bulk and a future wireless TCP port; there is currently no Bluetooth or Wi-Fi bootstrap implementation. AOA is a separate USB control state machine that completes before a receiver is started.
+The core is a caller-driven C11 library. Wired USB bulk and connected TCP streams share the byte transport interface. The Linux socket port owns an established connection. AOA handles USB control transfers before a wired receiver starts. The bounded RFCOMM wireless bootstrap requires platform Bluetooth, Wi-Fi and TCP adapters. See [the wireless profile](wireless.md).
 
 ```text
 Product worker and resource owner

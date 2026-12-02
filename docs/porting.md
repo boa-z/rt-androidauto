@@ -12,6 +12,8 @@ Create one receiver with a service registry, desired geometry, media callbacks, 
 
 ## TLS and credentials
 
+A CMake parent that already builds mbedTLS 2.28.x can set `RTAA_MBEDTLS_TARGET` to that target before adding the SDK. The target must export its headers and configuration definitions and provide the TLS, X.509 and crypto symbols. This lets both protocol libraries in one process share one TLS configuration. Standalone builds retain the source-directory and system-library options.
+
 mbedTLS 2.28.9 is the validated standalone dependency. The library is supplied by the platform or by `RTAA_MBEDTLS_SOURCE`. `config/rtaa_mbedtls.h` is a small client-only profile compiled during the D213 SDK check. It has no socket, filesystem or entropy implementation. Provision a cryptographically secure random callback; do not use `rand`, a tick counter or a fixed seed.
 
 `rtaa_tls_create` requires a matching private key and certificate. PEM lengths include the trailing NUL. Use an application credential provider to load these bytes and keep secrets out of logs and Git. The SDK parses and retains the identity in mbedTLS objects; application configuration pointers still need a well-defined lifetime. Destroy the receiver on disconnect; TLS state and byte queues are zeroed during destruction.
