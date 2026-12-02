@@ -784,7 +784,8 @@ static void test_control_extensions(fixture *f)
     aap_FocusRequest audio = {true, 1};
     assert(!send_proto(f, r, 0, 18, aap_FocusRequest_fields, &audio));
     drain(f);
-    assert(f->message == 19 && f->body_size == 2 && f->body[0] == 8 && f->body[1] == RTAA_AUDIO_FOCUS_LOSS);
+    assert(f->message == 19 && f->body_size == 2 && f->body[0] == 8 &&
+           f->body[1] == RTAA_AUDIO_FOCUS_LOSS);
     focus = (aap_NavigationFocus){true, 2};
     assert(!send_proto(f, r, 0, 13, aap_NavigationFocus_fields, &focus));
     drain(f);
