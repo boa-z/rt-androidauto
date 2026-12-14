@@ -4,6 +4,17 @@ Portable Android Auto Receiver SDK for RTOS and Embedded Systems.
 
 [简体中文](README.zh-CN.md)
 
+## Install the Linux SDK
+
+```sh
+cmake -S . -B build/sdk -DRTAA_TESTS=OFF -DRTAA_MBEDTLS_SOURCE=/path/to/mbedtls-2.28 -DCMAKE_INSTALL_PREFIX="$PWD/prefix"
+cmake --build build/sdk --target install -j4
+cmake -S examples/installed -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/prefix"
+cmake --build build/consumer
+```
+
+The [standalone consumer](examples/installed) uses public headers. For Make, add `prefix/lib/pkgconfig` to `PKG_CONFIG_PATH` and use `pkg-config --cflags --libs rtandroidauto`. Source consumers can use `rtandroidauto::core` after `add_subdirectory`. Tests and installation default off as a subproject. For a combined deployment, install rtcarplay in the same prefix first and replace `-DRTAA_MBEDTLS_SOURCE=...` with `-DRTAA_CARPLAY_TLS=ON` to share one TLS configuration. With neither option the SDK requires system mbedTLS 2.28.
+
 This is an experimental, independently buildable first SDK version. It contains production C11 source for USB AOA negotiation, bounded AAP framing/reassembly, a TLS 1.2 mbedTLS backend, nanopb service discovery and a receiver session with H.264, PCM audio, microphone flow control, input and basic sensors. It has no dependency on CarPlay, LVGL, ArtInChip, CherryUSB or a particular operating system. The optional RT-Thread port supplies an allocator and a monotonic clock.
 
 The D213 Linux and Luban-Lite firmware builds include experimental USB AOA receivers in the shared Mobility Cockpit application. Linux evdev and the RT-Thread panel reader route up to five contacts according to driver capacity. Host tests cover indexed lifts and stable pointer IDs. The SDK also supports bounded reconnect, key repeat, one-shot long press and optional WPP 6.0 probing on an authenticated RFCOMM stream. End-to-end wireless startup, automatic cross-protocol switching, phone, D213 and DHU acceptance remain open. [Input lifecycles](docs/connection-lifecycle.md) · [Protocol coverage](docs/protocol-compatibility.md) · [Delivery checkpoints](docs/delivery-status.md)

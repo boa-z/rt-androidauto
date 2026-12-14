@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(receiver_geometry C)
+find_package(rtandroidauto CONFIG REQUIRED)
+add_executable(receiver-geometry main.c)
+target_link_libraries(receiver-geometry PRIVATE rtandroidauto::core)
