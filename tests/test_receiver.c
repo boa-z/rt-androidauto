@@ -19,6 +19,10 @@ typedef struct
     unsigned starts, stops, media, cancelled, closed, mic_changes;
     bool reject, transport_closed;
     int write_error;
+    uint32_t write_timeout;
+    uint32_t write_delay, read_timeout;
+    unsigned tls_reports;
+    bool tls_complete;
     size_t fail_after_bytes;
     unsigned fragments, navigation_requests, voice_changes, batteries;
     int navigation_owner;
@@ -46,10 +50,24 @@ static uint64_t milliseconds(void *ctx)
     assert(!((fixture *)ctx)->transport_closed);
     return ((fixture *)ctx)->time;
 }
+static int idle_read(void *ctx, uint8_t *buffer, size_t size, uint32_t timeout)
+{
+    fixture *session = ctx;
+    assert(buffer && size);
+    session->read_timeout = timeout;
+    return 0;
+}
 static int write_transport(void *ctx, const uint8_t *p, size_t n, uint32_t timeout)
 {
     fixture *f = ctx;
     assert(timeout && n);
+    f->write_timeout = timeout;
+    if (f->write_delay >= timeout)
+    {
+        f->time += timeout;
+        return 0;
+    }
+    f->time += f->write_delay;
     if (f->write_error)
         return f->write_error;
     if (f->fail_after_bytes && f->writes_size >= f->fail_after_bytes)
@@ -291,6 +309,8 @@ static int from_receiver(void *ctx, const rtaa_frame *frame)
     assert(n >= 2);
     f->message = (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
     f->channel = frame->channel;
+    if (!frame->channel)
+        assert(!(frame->flags & RTAA_CONTROL));
     n -= 2;
     p += 2;
     if (f->message == 3 && !(frame->flags & RTAA_ENCRYPTED))
@@ -348,6 +368,13 @@ static int send_proto(fixture *f, rtaa_receiver *r, uint8_t id, uint16_t message
     assert(pb_encode(&out, desc, value));
     return send_message(f, r, id, message, body, out.bytes_written);
 }
+static void record_tls(void *ctx, const rtaa_tls_diagnostics *info)
+{
+    fixture *session = ctx;
+    assert(!session->transport_closed);
+    ++session->tls_reports;
+    session->tls_complete = info->handshake_complete;
+}
 static rtaa_receiver_config configuration(fixture *f)
 {
     memset(f, 0, sizeof(*f));
@@ -359,6 +386,7 @@ static rtaa_receiver_config configuration(fixture *f)
     c.transport =
         (rtaa_transport){f, NULL, write_transport, milliseconds, cancel_transport, close_transport};
     c.sink = (rtaa_sink){.ctx = f,
+                         .tls_diagnostics = record_tls,
                          .start = start_sink,
                          .data = data_sink,
                          .stop = stop_sink,
@@ -390,8 +418,9 @@ static rtaa_receiver *create(fixture *f)
     assert(!rtaa_receiver_create(&c, &r));
     return r;
 }
-static void connect_version(fixture *f, rtaa_receiver *r, uint8_t minor)
+static void exchange_discovery(fixture *f, rtaa_receiver *r, uint8_t minor)
 {
+    unsigned previous_reports = f->tls_reports;
     if (rtaa_receiver_state(r) == RTAA_IDLE)
         assert(!rtaa_receiver_start(r));
     drain(f);
@@ -413,11 +442,16 @@ static void connect_version(fixture *f, rtaa_receiver *r, uint8_t minor)
         }
     }
     assert(rtaa_receiver_state(r) == RTAA_DISCOVERY);
+    assert(f->tls_reports == previous_reports + 1 && f->tls_complete);
     drain(f);
     assert(f->message == 4);
     assert(!send_message(f, r, 0, 5, NULL, 0));
     drain(f);
     assert(f->message == 6);
+}
+static void connect_version(fixture *f, rtaa_receiver *r, uint8_t minor)
+{
+    exchange_discovery(f, r, minor);
     aap_Discovery d = aap_Discovery_init_zero;
     pb_istream_t in = pb_istream_from_buffer(f->body, f->body_size);
     assert(pb_decode(&in, aap_Discovery_fields, &d));
@@ -442,16 +476,72 @@ static void connect(fixture *f, rtaa_receiver *r)
 {
     connect_version(f, r, 1);
 }
+static void test_main_display(fixture *session, bool playback, bool compat)
+{
+    rtaa_receiver_config config = configuration(session);
+    config.protocol_minor = 7;
+    config.video_fps = 30;
+    config.input_touch_only = true;
+    config.geometry = (rtaa_geometry){800, 480, 0, 0, 0, 0, 800, 480};
+    config.name = "Linux Projection";
+    config.manufacturer = "Luban";
+    config.model = "Linux video receiver";
+    config.sink.media_status = media_status;
+    config.sink.media_metadata = media_metadata;
+    config.sink.media_info_reset = media_info_reset;
+    config.sink.phone_status = phone_status;
+    config.sink.phone_reset = phone_reset;
+    memset(config.channels, 0, sizeof(config.channels));
+    config.channels[RTAA_VIDEO] = (rtaa_channel_config){1, 512 * 1024};
+    if (playback)
+        for (unsigned role = RTAA_MEDIA; role <= RTAA_SPEECH; ++role)
+            config.channels[role] = (rtaa_channel_config){(uint8_t)(4 + role), 32768};
+    config.channels[RTAA_INPUT] = (rtaa_channel_config){4, 1024};
+    config.channels[RTAA_SENSOR] = (rtaa_channel_config){9, 1024};
+    config.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){2, 8192};
+    config.channels[RTAA_PHONE] = (rtaa_channel_config){3, 8192};
+    rtaa_receiver *receiver;
+    if (compat)
+    {
+        config.vehicle_model = "Development board";
+        assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
+        config.vehicle_year = "2026";
+        config.vehicle_id = "Luban-Lab-01";
+        config.software_build = "dev";
+        config.channels[RTAA_MIC] = (rtaa_channel_config){8, 1024};
+    }
+    assert(!rtaa_receiver_create(&config, &receiver));
+    exchange_discovery(session, receiver, 7);
+    const char *path = playback ? "tests/data/discovery-285.hex" : "tests/data/discovery-main.hex";
+    FILE *golden = fopen(compat ? "tests/data/discovery-compat.hex" : path, "r");
+    assert(golden);
+    unsigned byte;
+    for (size_t index = 0; index < session->body_size; ++index)
+        assert(fscanf(golden, "%2x", &byte) == 1 && session->body[index] == byte);
+    assert(fscanf(golden, "%2x", &byte) == EOF);
+    fclose(golden);
+    const uint8_t open[] = {8, 0, 16, 4};
+    assert(!send_message_flags(session, receiver, 4, 7, open, sizeof(open), RTAA_CONTROL));
+    drain(session);
+    assert(session->channel == 4 && session->message == 8);
+    assert(!send_message(session, receiver, 4, 0x8002, NULL, 0));
+    drain(session);
+    assert(session->message == 0x8003 && session->body_size == 2 && session->body[1] == 0);
+    rtaa_receiver_destroy(receiver);
+    peer_free(&session->server);
+}
 static void test_display_profiles(fixture *f)
 {
     const uint16_t widths[] = {800, 1280, 1920};
     const uint16_t heights[] = {480, 720, 1080};
+    const uint8_t rates[] = {30, 0, 60};
     for (unsigned index = 0; index < 3; ++index)
     {
         rtaa_receiver_config config = configuration(f);
         config.geometry.frame_width = widths[index];
         config.geometry.frame_height = heights[index];
         config.video_dpi = index == 1 ? 0 : 200;
+        config.video_fps = rates[index];
         rtaa_receiver *receiver;
         assert(!rtaa_receiver_create(&config, &receiver));
         connect(f, receiver);
@@ -460,10 +550,14 @@ static void test_display_profiles(fixture *f)
         assert(pb_decode(&input, aap_Discovery_fields, &discovery));
         const aap_VideoConfig *video = &discovery.channels[0].av.video_configs[0];
         assert(video->has_video_resolution && video->video_resolution == index + 1);
+        assert(video->has_video_fps && video->video_fps == (index == 0 ? 2u : 1u));
         assert(video->has_dpi && video->dpi == (index == 1 ? 160u : 200u));
         assert(discovery.channels[RTAA_INPUT].input.touchscreen.width == widths[index]);
         assert(discovery.channels[RTAA_INPUT].input.touchscreen.height == heights[index]);
         rtaa_receiver_destroy(receiver);
+        config.video_fps = 25;
+        assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
+        config.video_fps = rates[index];
         config.geometry.frame_width++;
         assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
         peer_free(&f->server);
@@ -804,16 +898,130 @@ static void test_control_extensions(fixture *f)
     c = configuration(f);
     c.protocol_minor = 8;
     assert(rtaa_receiver_create(&c, &r) == RTAA_EINVAL && !r);
-    c.protocol_minor = 4;
-    assert(!rtaa_receiver_create(&c, &r));
-    assert(!rtaa_receiver_start(r));
-    drain(f);
-    assert(f->message == 1 && f->body_size == 4 && f->body[3] == 4);
-    const uint8_t bad_version[] = {0, 2, 0, 1, 0, 5, 0, 0};
-    assert(inject(r, 0, 0, bad_version, sizeof(bad_version)) == RTAA_EPROTO);
-    assert(f->closed == 1);
-    rtaa_receiver_destroy(r);
     peer_free(&f->server);
+    static const struct
+    {
+        uint8_t request, major, minor;
+        uint16_t status;
+        bool accept;
+    } cases[] = {{1, 1, 7, 0, true},       {7, 1, 7, 0, true},  {7, 1, 1, 0, true},
+                 {7, 2, 1, 0, false},      {7, 1, 0, 0, false}, {7, 1, 8, 0, false},
+                 {7, 1, 7, 0xffff, false}, {7, 1, 7, 1, false}};
+    for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index)
+    {
+        c = configuration(f);
+        c.protocol_minor = cases[index].request;
+        c.version_write_timeout_ms = 2000;
+        assert(!rtaa_receiver_create(&c, &r));
+        assert(!rtaa_receiver_start(r));
+        assert(f->write_timeout == 2000);
+        drain(f);
+        assert(f->message == 1 && f->body_size == 4 && f->body[3] == c.protocol_minor);
+        uint8_t response[] = {0,
+                              2,
+                              0,
+                              cases[index].major,
+                              0,
+                              cases[index].minor,
+                              cases[index].status >> 8,
+                              (uint8_t)cases[index].status};
+        int result = inject(r, 0, 0, response, sizeof(response));
+        assert(result == (cases[index].accept ? RTAA_OK : RTAA_EPROTO));
+        if (cases[index].accept)
+            assert(f->write_timeout == c.io_timeout_ms);
+        assert(rtaa_receiver_state(r) == (cases[index].accept ? RTAA_TLS : RTAA_FAILED));
+        assert(rtaa_receiver_protocol_minor(r) == (cases[index].accept ? cases[index].minor : 0));
+        assert(!f->tls_reports);
+        if (cases[index].accept)
+        {
+            drain(f);
+            assert(f->message == 3);
+            f->time = c.session_timeout_ms;
+            assert(rtaa_receiver_poll(r) == RTAA_ETIMEOUT);
+            assert(rtaa_receiver_state(r) == RTAA_FAILED && f->closed == 1);
+            assert(f->tls_reports == 1 && !f->tls_complete);
+        }
+        rtaa_receiver_destroy(r);
+        assert(f->closed == 1);
+        peer_free(&f->server);
+    }
+}
+static void test_usb_startup(fixture *session, bool release_focus, bool phone_opens)
+{
+    rtaa_receiver_config config = configuration(session);
+    config.idle_ping_after_open = true;
+    config.transport.read = idle_read;
+    config.io_timeout_ms = 20;
+    config.session_timeout_ms = 10000;
+    config.heartbeat_ms = 2000;
+    rtaa_receiver *receiver;
+    assert(!rtaa_receiver_create(&config, &receiver));
+    connect_version(session, receiver, 7);
+    if (release_focus)
+    {
+        session->time = 150;
+        const uint8_t release_request[] = {8, 4};
+        assert(!send_message(session, receiver, 0, 18, release_request, sizeof(release_request)));
+        drain(session);
+        assert(session->message == 19 && session->body_size == 2 && session->body[1] == 3);
+    }
+    session->time = 4000;
+    assert(rtaa_receiver_poll(receiver) == RTAA_AGAIN);
+    assert(!session->writes_size && session->read_timeout == 20);
+    if (phone_opens)
+    {
+        const uint8_t ping[] = {8, 42};
+        assert(!send_message(session, receiver, 0, 11, ping, sizeof(ping)));
+        drain(session);
+        assert(session->message == 12 && session->body[1] == 42);
+        open_channel(session, receiver, 197);
+        session->time = 5999;
+        assert(rtaa_receiver_poll(receiver) == RTAA_AGAIN && !session->writes_size);
+        session->time = 6000;
+        assert(rtaa_receiver_poll(receiver) == RTAA_AGAIN);
+        drain(session);
+        assert(session->message == 11 && session->channel == 0);
+    }
+    else
+    {
+        session->time = (release_focus ? 150 : 0) + config.session_timeout_ms - 1;
+        assert(rtaa_receiver_poll(receiver) == RTAA_AGAIN && !session->writes_size);
+        assert(rtaa_receiver_state(receiver) == RTAA_CONNECTED && !session->closed);
+        ++session->time;
+        assert(rtaa_receiver_poll(receiver) == RTAA_ETIMEOUT);
+        assert(!session->writes_size && session->closed == 1);
+    }
+    rtaa_receiver_destroy(receiver);
+    peer_free(&session->server);
+}
+static void test_heartbeat_deadline(fixture *session)
+{
+    rtaa_receiver_config config = configuration(session);
+    config.transport.read = idle_read;
+    config.io_timeout_ms = 20;
+    config.write_timeout_ms = 1000;
+    config.version_write_timeout_ms = 2000;
+    rtaa_receiver *receiver;
+    assert(!rtaa_receiver_create(&config, &receiver));
+    assert(!rtaa_receiver_start(receiver));
+    assert(session->write_timeout == 2000);
+    connect(session, receiver);
+    assert(session->write_timeout == 1000);
+    session->time = config.heartbeat_ms;
+    session->write_delay = 45;
+    assert(rtaa_receiver_poll(receiver) == RTAA_AGAIN);
+    assert(session->read_timeout == 20 && session->writes_size > 17);
+    size_t prior_writes = (session->writes_size - 1) / 17;
+    assert(session->write_timeout == config.write_timeout_ms - prior_writes * session->write_delay);
+    drain(session);
+    assert(session->channel == 0 && session->message == 11);
+    assert(rtaa_receiver_state(receiver) == RTAA_CONNECTED);
+    session->write_delay = 600;
+    const uint8_t ping[] = {8, 42};
+    assert(send_message(session, receiver, 0, 11, ping, sizeof(ping)) == RTAA_ETIMEOUT);
+    assert(session->write_timeout == 400 && session->closed == 1);
+    rtaa_receiver_destroy(receiver);
+    peer_free(&session->server);
 }
 static void test_extension_rejection(fixture *f)
 {
@@ -1434,6 +1642,9 @@ int main(void)
 {
     fixture *f = calloc(1, sizeof(*f));
     assert(f);
+    test_main_display(f, false, false);
+    test_main_display(f, true, false);
+    test_main_display(f, true, true);
     test_display_profiles(f);
     rtaa_receiver *idle = create(f);
     rtaa_receiver_destroy(idle);
@@ -1613,6 +1824,10 @@ int main(void)
     peer_free(&f->server);
     test_connection(f);
     test_control_extensions(f);
+    test_heartbeat_deadline(f);
+    test_usb_startup(f, false, false);
+    test_usb_startup(f, true, false);
+    test_usb_startup(f, true, true);
     test_extension_rejection(f);
     test_fragmented_microphone(f);
     test_status_first_microphone(f);

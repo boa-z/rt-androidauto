@@ -17,7 +17,7 @@ The [standalone consumer](examples/installed) uses public headers. For Make, add
 
 This is an experimental, independently buildable first SDK version. It contains production C11 source for USB AOA negotiation, bounded AAP framing/reassembly, a TLS 1.2 mbedTLS backend, nanopb service discovery and a receiver session with H.264, PCM audio, microphone flow control, input and basic sensors. It has no dependency on CarPlay, LVGL, ArtInChip, CherryUSB or a particular operating system. The optional RT-Thread port supplies an allocator and a monotonic clock.
 
-The D213 Linux and Luban-Lite firmware builds include experimental USB AOA receivers in the shared Mobility Cockpit application. Linux evdev and the RT-Thread panel reader route up to five contacts according to driver capacity. Host tests cover indexed lifts and stable pointer IDs. The SDK also supports bounded reconnect, key repeat, one-shot long press and optional WPP 6.0 probing on an authenticated RFCOMM stream. End-to-end wireless startup, automatic cross-protocol switching, phone, D213 and DHU acceptance remain open. [Input lifecycles](docs/connection-lifecycle.md) · [Protocol coverage](docs/protocol-compatibility.md) · [Delivery checkpoints](docs/delivery-status.md)
+The D213 Linux `compat` profile opened USB video and media channels with Android Auto 18.1. Wireless WPP 6.0 startup, display and touch were confirmed on the same phone. RT-Thread board acceptance, automatic cross-protocol switching and DHU testing remain open. Linux evdev and the RT-Thread panel reader support up to five contacts according to driver capacity. [Input lifecycles](docs/connection-lifecycle.md) · [Protocol coverage](docs/protocol-compatibility.md) · [Delivery checkpoints](docs/delivery-status.md)
 
 ## Build and test
 
@@ -45,6 +45,8 @@ The schema oracle requires upstream commit `61eab61c5f9968154ff1a80faa8c0a427b20
 ## Integration API
 
 Start with `include/rtaa/core.h`, `include/rtaa/tls.h` and `include/rtaa/receiver.h`. Supply a bounded byte transport, credentials, secure randomness, an explicit peer trust policy and actual media sinks. Register each enabled service with its advertised channel ID and message capacity. The receiver resolves incoming IDs through this registry, including noncontiguous IDs above 127. A role's ordinal is never its wire channel ID.
+
+For extended Service Discovery, set `vehicle_model`, `vehicle_year`, `vehicle_id` and `software_build` together in `rtaa_receiver_config`. Keep each string alive for the session and use 1–95 bytes per value. Leave all four null to retain the original wire format. The extended profile mirrors the metadata in HeadUnitInfo for AAP 1.7 MAIN video and declares native playback during voice recognition unavailable. Use a non-sensitive development identifier for testing. Microphone registration remains independent. Rebuild callers after updating the public structures.
 
 The application owns one session worker and serializes API calls. Media callbacks consume or queue borrowed buffers before returning. A media sink error retires the session; the SDK does not discard audio and ACK it as successful. The core does not create threads, take over the USB host, decode H.264 or open audio hardware.
 

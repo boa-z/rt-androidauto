@@ -61,6 +61,10 @@ typedef struct _aap_AVChannel {
     aap_AudioConfig audio_configs[1];
     pb_size_t video_configs_count;
     aap_VideoConfig video_configs[1];
+    bool has_display_id;
+    uint32_t display_id;
+    bool has_display_type;
+    uint32_t display_type;
 } aap_AVChannel;
 
 typedef struct _aap_AVInput {
@@ -80,6 +84,8 @@ typedef struct _aap_InputChannel {
     uint32_t keycodes[32];
     bool has_touchscreen;
     aap_TouchScreen touchscreen;
+    bool has_display_id;
+    uint32_t display_id;
 } aap_InputChannel;
 
 typedef struct _aap_Sensor {
@@ -114,11 +120,36 @@ typedef struct _aap_Channel {
     aap_Empty phone;
 } aap_Channel;
 
+typedef struct _aap_HeadUnitInfo {
+    bool has_make;
+    char make[96];
+    bool has_model;
+    char model[96];
+    bool has_year;
+    char year[96];
+    bool has_vehicle_id;
+    char vehicle_id[96];
+    bool has_head_unit_make;
+    char head_unit_make[96];
+    bool has_head_unit_model;
+    char head_unit_model[96];
+    bool has_head_unit_software_build;
+    char head_unit_software_build[96];
+    bool has_head_unit_software_version;
+    char head_unit_software_version[96];
+} aap_HeadUnitInfo;
+
 typedef struct _aap_Discovery {
     pb_size_t channels_count;
     aap_Channel channels[10];
     bool has_head_unit_name;
     char head_unit_name[96];
+    bool has_car_model;
+    char car_model[96];
+    bool has_car_year;
+    char car_year[96];
+    bool has_car_serial;
+    char car_serial[96];
     bool has_driver_position;
     uint32_t driver_position;
     bool has_manufacturer;
@@ -129,6 +160,14 @@ typedef struct _aap_Discovery {
     char sw_build[96];
     bool has_sw_version;
     char sw_version[96];
+    bool has_can_play_native_media_during_vr;
+    bool can_play_native_media_during_vr;
+    bool has_session_configuration;
+    int32_t session_configuration;
+    bool has_display_name;
+    char display_name[96];
+    bool has_headunit_info;
+    aap_HeadUnitInfo headunit_info;
 } aap_Discovery;
 
 typedef struct _aap_SetupRequest {
@@ -568,15 +607,16 @@ extern "C" {
 #define aap_Shutdown_init_default                {0}
 #define aap_AudioConfig_init_default             {0, 0, 0}
 #define aap_VideoConfig_init_default             {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
-#define aap_AVChannel_init_default               {false, 0, false, 0, 0, {aap_AudioConfig_init_default}, 0, {aap_VideoConfig_init_default}}
+#define aap_AVChannel_init_default               {false, 0, false, 0, 0, {aap_AudioConfig_init_default}, 0, {aap_VideoConfig_init_default}, false, 0, false, 0}
 #define aap_AVInput_init_default                 {false, 0, false, aap_AudioConfig_init_default}
 #define aap_TouchScreen_init_default             {0, 0}
-#define aap_InputChannel_init_default            {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, aap_TouchScreen_init_default}
+#define aap_InputChannel_init_default            {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, aap_TouchScreen_init_default, false, 0}
 #define aap_Sensor_init_default                  {0}
 #define aap_SensorChannel_init_default           {0, {aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default, aap_Sensor_init_default}}
 #define aap_NavigationChannel_init_default       {0, 0}
 #define aap_Channel_init_default                 {0, false, aap_SensorChannel_init_default, false, aap_AVChannel_init_default, false, aap_InputChannel_init_default, false, aap_AVInput_init_default, false, aap_NavigationChannel_init_default, false, aap_Empty_init_default, false, aap_Empty_init_default}
-#define aap_Discovery_init_default               {0, {aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default}, false, "", false, 0, false, "", false, "", false, "", false, ""}
+#define aap_HeadUnitInfo_init_default            {false, "", false, "", false, "", false, "", false, "", false, "", false, "", false, ""}
+#define aap_Discovery_init_default               {0, {aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default, aap_Channel_init_default}, false, "", false, "", false, "", false, "", false, 0, false, "", false, "", false, "", false, "", false, 0, false, 0, false, "", false, aap_HeadUnitInfo_init_default}
 #define aap_SetupRequest_init_default            {0}
 #define aap_SetupResponse_init_default           {0, false, 0, 0, {0}}
 #define aap_Start_init_default                   {0, 0}
@@ -643,15 +683,16 @@ extern "C" {
 #define aap_Shutdown_init_zero                   {0}
 #define aap_AudioConfig_init_zero                {0, 0, 0}
 #define aap_VideoConfig_init_zero                {false, 0, false, 0, false, 0, false, 0, false, 0, false, 0}
-#define aap_AVChannel_init_zero                  {false, 0, false, 0, 0, {aap_AudioConfig_init_zero}, 0, {aap_VideoConfig_init_zero}}
+#define aap_AVChannel_init_zero                  {false, 0, false, 0, 0, {aap_AudioConfig_init_zero}, 0, {aap_VideoConfig_init_zero}, false, 0, false, 0}
 #define aap_AVInput_init_zero                    {false, 0, false, aap_AudioConfig_init_zero}
 #define aap_TouchScreen_init_zero                {0, 0}
-#define aap_InputChannel_init_zero               {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, aap_TouchScreen_init_zero}
+#define aap_InputChannel_init_zero               {0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}, false, aap_TouchScreen_init_zero, false, 0}
 #define aap_Sensor_init_zero                     {0}
 #define aap_SensorChannel_init_zero              {0, {aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero, aap_Sensor_init_zero}}
 #define aap_NavigationChannel_init_zero          {0, 0}
 #define aap_Channel_init_zero                    {0, false, aap_SensorChannel_init_zero, false, aap_AVChannel_init_zero, false, aap_InputChannel_init_zero, false, aap_AVInput_init_zero, false, aap_NavigationChannel_init_zero, false, aap_Empty_init_zero, false, aap_Empty_init_zero}
-#define aap_Discovery_init_zero                  {0, {aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero}, false, "", false, 0, false, "", false, "", false, "", false, ""}
+#define aap_HeadUnitInfo_init_zero               {false, "", false, "", false, "", false, "", false, "", false, "", false, "", false, ""}
+#define aap_Discovery_init_zero                  {0, {aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero, aap_Channel_init_zero}, false, "", false, "", false, "", false, "", false, 0, false, "", false, "", false, "", false, "", false, 0, false, 0, false, "", false, aap_HeadUnitInfo_init_zero}
 #define aap_SetupRequest_init_zero               {0}
 #define aap_SetupResponse_init_zero              {0, false, 0, 0, {0}}
 #define aap_Start_init_zero                      {0, 0}
@@ -731,12 +772,15 @@ extern "C" {
 #define aap_AVChannel_audio_type_tag             2
 #define aap_AVChannel_audio_configs_tag          3
 #define aap_AVChannel_video_configs_tag          4
+#define aap_AVChannel_display_id_tag             6
+#define aap_AVChannel_display_type_tag           7
 #define aap_AVInput_stream_type_tag              1
 #define aap_AVInput_audio_config_tag             2
 #define aap_TouchScreen_width_tag                1
 #define aap_TouchScreen_height_tag               2
 #define aap_InputChannel_keycodes_tag            1
 #define aap_InputChannel_touchscreen_tag         2
+#define aap_InputChannel_display_id_tag          5
 #define aap_Sensor_type_tag                      1
 #define aap_SensorChannel_sensors_tag            1
 #define aap_NavigationChannel_minimum_interval_ms_tag 1
@@ -749,13 +793,28 @@ extern "C" {
 #define aap_Channel_navigation_tag               8
 #define aap_Channel_media_info_tag               9
 #define aap_Channel_phone_tag                    10
+#define aap_HeadUnitInfo_make_tag                1
+#define aap_HeadUnitInfo_model_tag               2
+#define aap_HeadUnitInfo_year_tag                3
+#define aap_HeadUnitInfo_vehicle_id_tag          4
+#define aap_HeadUnitInfo_head_unit_make_tag      5
+#define aap_HeadUnitInfo_head_unit_model_tag     6
+#define aap_HeadUnitInfo_head_unit_software_build_tag 7
+#define aap_HeadUnitInfo_head_unit_software_version_tag 8
 #define aap_Discovery_channels_tag               1
 #define aap_Discovery_head_unit_name_tag         2
+#define aap_Discovery_car_model_tag              3
+#define aap_Discovery_car_year_tag               4
+#define aap_Discovery_car_serial_tag             5
 #define aap_Discovery_driver_position_tag        6
 #define aap_Discovery_manufacturer_tag           7
 #define aap_Discovery_model_tag                  8
 #define aap_Discovery_sw_build_tag               9
 #define aap_Discovery_sw_version_tag             10
+#define aap_Discovery_can_play_native_media_during_vr_tag 11
+#define aap_Discovery_session_configuration_tag  13
+#define aap_Discovery_display_name_tag           14
+#define aap_Discovery_headunit_info_tag          17
 #define aap_SetupRequest_codec_tag               1
 #define aap_SetupResponse_status_tag             1
 #define aap_SetupResponse_max_unacked_tag        2
@@ -944,7 +1003,9 @@ X(a, STATIC,   OPTIONAL, UINT32,   codec,            10)
 X(a, STATIC,   OPTIONAL, UINT32,   stream_type,       1) \
 X(a, STATIC,   OPTIONAL, UINT32,   audio_type,        2) \
 X(a, STATIC,   REPEATED, MESSAGE,  audio_configs,     3) \
-X(a, STATIC,   REPEATED, MESSAGE,  video_configs,     4)
+X(a, STATIC,   REPEATED, MESSAGE,  video_configs,     4) \
+X(a, STATIC,   OPTIONAL, UINT32,   display_id,        6) \
+X(a, STATIC,   OPTIONAL, UINT32,   display_type,      7)
 #define aap_AVChannel_CALLBACK NULL
 #define aap_AVChannel_DEFAULT NULL
 #define aap_AVChannel_audio_configs_MSGTYPE aap_AudioConfig
@@ -965,7 +1026,8 @@ X(a, STATIC,   REQUIRED, UINT32,   height,            2)
 
 #define aap_InputChannel_FIELDLIST(X, a) \
 X(a, STATIC,   REPEATED, UINT32,   keycodes,          1) \
-X(a, STATIC,   OPTIONAL, MESSAGE,  touchscreen,       2)
+X(a, STATIC,   OPTIONAL, MESSAGE,  touchscreen,       2) \
+X(a, STATIC,   OPTIONAL, UINT32,   display_id,        5)
 #define aap_InputChannel_CALLBACK NULL
 #define aap_InputChannel_DEFAULT NULL
 #define aap_InputChannel_touchscreen_MSGTYPE aap_TouchScreen
@@ -1006,17 +1068,37 @@ X(a, STATIC,   OPTIONAL, MESSAGE,  phone,            10)
 #define aap_Channel_media_info_MSGTYPE aap_Empty
 #define aap_Channel_phone_MSGTYPE aap_Empty
 
+#define aap_HeadUnitInfo_FIELDLIST(X, a) \
+X(a, STATIC,   OPTIONAL, STRING,   make,              1) \
+X(a, STATIC,   OPTIONAL, STRING,   model,             2) \
+X(a, STATIC,   OPTIONAL, STRING,   year,              3) \
+X(a, STATIC,   OPTIONAL, STRING,   vehicle_id,        4) \
+X(a, STATIC,   OPTIONAL, STRING,   head_unit_make,    5) \
+X(a, STATIC,   OPTIONAL, STRING,   head_unit_model,   6) \
+X(a, STATIC,   OPTIONAL, STRING,   head_unit_software_build,   7) \
+X(a, STATIC,   OPTIONAL, STRING,   head_unit_software_version,   8)
+#define aap_HeadUnitInfo_CALLBACK NULL
+#define aap_HeadUnitInfo_DEFAULT NULL
+
 #define aap_Discovery_FIELDLIST(X, a) \
 X(a, STATIC,   REPEATED, MESSAGE,  channels,          1) \
 X(a, STATIC,   OPTIONAL, STRING,   head_unit_name,    2) \
+X(a, STATIC,   OPTIONAL, STRING,   car_model,         3) \
+X(a, STATIC,   OPTIONAL, STRING,   car_year,          4) \
+X(a, STATIC,   OPTIONAL, STRING,   car_serial,        5) \
 X(a, STATIC,   OPTIONAL, UINT32,   driver_position,   6) \
 X(a, STATIC,   OPTIONAL, STRING,   manufacturer,      7) \
 X(a, STATIC,   OPTIONAL, STRING,   model,             8) \
 X(a, STATIC,   OPTIONAL, STRING,   sw_build,          9) \
-X(a, STATIC,   OPTIONAL, STRING,   sw_version,       10)
+X(a, STATIC,   OPTIONAL, STRING,   sw_version,       10) \
+X(a, STATIC,   OPTIONAL, BOOL,     can_play_native_media_during_vr,  11) \
+X(a, STATIC,   OPTIONAL, INT32,    session_configuration,  13) \
+X(a, STATIC,   OPTIONAL, STRING,   display_name,     14) \
+X(a, STATIC,   OPTIONAL, MESSAGE,  headunit_info,    17)
 #define aap_Discovery_CALLBACK NULL
 #define aap_Discovery_DEFAULT NULL
 #define aap_Discovery_channels_MSGTYPE aap_Channel
+#define aap_Discovery_headunit_info_MSGTYPE aap_HeadUnitInfo
 
 #define aap_SetupRequest_FIELDLIST(X, a) \
 X(a, STATIC,   REQUIRED, UINT32,   codec,             1)
@@ -1434,6 +1516,7 @@ extern const pb_msgdesc_t aap_Sensor_msg;
 extern const pb_msgdesc_t aap_SensorChannel_msg;
 extern const pb_msgdesc_t aap_NavigationChannel_msg;
 extern const pb_msgdesc_t aap_Channel_msg;
+extern const pb_msgdesc_t aap_HeadUnitInfo_msg;
 extern const pb_msgdesc_t aap_Discovery_msg;
 extern const pb_msgdesc_t aap_SetupRequest_msg;
 extern const pb_msgdesc_t aap_SetupResponse_msg;
@@ -1511,6 +1594,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_SensorChannel_fields &aap_SensorChannel_msg
 #define aap_NavigationChannel_fields &aap_NavigationChannel_msg
 #define aap_Channel_fields &aap_Channel_msg
+#define aap_HeadUnitInfo_fields &aap_HeadUnitInfo_msg
 #define aap_Discovery_fields &aap_Discovery_msg
 #define aap_SetupRequest_fields &aap_SetupRequest_msg
 #define aap_SetupResponse_fields &aap_SetupResponse_msg
@@ -1574,7 +1658,7 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 
 /* Maximum encoded size of messages (where known) */
 #define AAP_AAP_PB_H_MAX_SIZE                    aap_Discovery_size
-#define aap_AVChannel_size                       72
+#define aap_AVChannel_size                       84
 #define aap_AVInput_size                         26
 #define aap_Ack_size                             105
 #define aap_AudioConfig_size                     18
@@ -1584,13 +1668,14 @@ extern const pb_msgdesc_t aap_WifiRejection_msg;
 #define aap_Buttons_size                         19
 #define aap_CallAvailability_size                2
 #define aap_ChannelOpen_size                     17
-#define aap_Channel_size                         411
-#define aap_Discovery_size                       4631
+#define aap_Channel_size                         429
+#define aap_Discovery_size                       5992
 #define aap_Driving_size                         6
 #define aap_Empty_size                           0
 #define aap_FocusRequest_size                    6
 #define aap_FocusResponse_size                   6
-#define aap_InputChannel_size                    206
+#define aap_HeadUnitInfo_size                    776
+#define aap_InputChannel_size                    212
 #define aap_InputEvent_size                      168
 #define aap_Location_size                        61
 #define aap_MediaMetadata_size                   774

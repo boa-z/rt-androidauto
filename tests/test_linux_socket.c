@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -37,6 +38,7 @@ int main(void)
     assert(pthread_create(&worker, NULL, read_until_cancel, &transport) == 0);
     transport.cancel(&owner);
     assert(pthread_join(worker, NULL) == 0);
+    assert(!strcmp(owner.failed_operation, "cancel"));
     assert(transport.write(&owner, &byte, 1, 0) == RTAA_EIO);
     transport.close(&owner);
     transport.close(&owner);
@@ -46,8 +48,12 @@ int main(void)
     assert(rtaa_linux_socket_adopt(&owner, pair[0], &transport) == RTAA_OK);
     assert(write(pair[1], &byte, 1) == 1);
     close(pair[1]);
+    assert(!owner.failed_operation);
     assert(transport.read(&owner, &byte, 1, 0) == 1);
     assert(transport.read(&owner, &byte, 1, 0) == RTAA_EIO);
+    assert(!strcmp(owner.failed_operation, "recv-eof") && !owner.error_number && owner.revents);
+    assert(transport.write(&owner, &byte, 1, 0) == RTAA_EIO);
+    assert(!strcmp(owner.failed_operation, "send") && owner.error_number);
     transport.close(&owner);
     return 0;
 }

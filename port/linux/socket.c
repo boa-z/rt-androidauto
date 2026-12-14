@@ -15,12 +15,21 @@ static uint64_t now_ms(void *context)
     return (uint64_t)now.tv_sec * 1000 + (uint64_t)now.tv_nsec / 1000000;
 }
 
+static int failed(rtaa_linux_socket *socket, const char *operation, int error, short events)
+{
+    socket->failed_operation =
+        __atomic_load_n(&socket->cancelled, __ATOMIC_ACQUIRE) ? "cancel" : operation;
+    socket->error_number = error;
+    socket->revents = events;
+    return RTAA_EIO;
+}
+
 static int transfer(rtaa_linux_socket *socket, uint8_t *input, const uint8_t *output, size_t size,
                     uint32_t timeout)
 {
     struct pollfd poll_fd = {socket->fd, input ? POLLIN : POLLOUT, 0};
     if (socket->fd < 0)
-        return RTAA_EIO;
+        return failed(socket, "closed", EBADF, 0);
     if (!size)
         return 0;
     const uint64_t deadline = now_ms(NULL) + timeout;
@@ -35,11 +44,13 @@ static int transfer(rtaa_linux_socket *socket, uint8_t *input, const uint8_t *ou
                                   : send(socket->fd, output, length, MSG_DONTWAIT | MSG_NOSIGNAL);
             if (bytes > 0)
                 return (int)bytes;
-            if (!bytes || (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK))
-                return RTAA_EIO;
+            if (!bytes)
+                return failed(socket, input ? "recv-eof" : "send-zero", 0, poll_fd.revents);
+            if (errno != EINTR && errno != EAGAIN && errno != EWOULDBLOCK)
+                return failed(socket, input ? "recv" : "send", errno, poll_fd.revents);
         }
         else if (ready < 0 && errno != EINTR)
-            return RTAA_EIO;
+            return failed(socket, input ? "poll-in" : "poll-out", errno, 0);
         uint64_t now = now_ms(NULL);
         remaining = now < deadline ? deadline - now : 0;
     } while (remaining);
@@ -60,7 +71,10 @@ static void cancel_socket(void *context)
 {
     rtaa_linux_socket *socket = context;
     if (socket->fd >= 0)
+    {
+        __atomic_store_n(&socket->cancelled, true, __ATOMIC_RELEASE);
         shutdown(socket->fd, SHUT_RDWR);
+    }
 }
 
 static void close_socket(void *context)
@@ -83,7 +97,7 @@ int rtaa_linux_socket_adopt(rtaa_linux_socket *socket, int fd, rtaa_transport *t
         getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &length) || type != SOCK_STREAM ||
         getpeername(fd, (struct sockaddr *)&peer, &peer_length))
         return RTAA_EINVAL;
-    socket->fd = fd;
+    *socket = (rtaa_linux_socket){.fd = fd};
     *transport =
         (rtaa_transport){socket, read_socket, write_socket, now_ms, cancel_socket, close_socket};
     return RTAA_OK;

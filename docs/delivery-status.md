@@ -1,5 +1,9 @@
 # Delivery checkpoints
 
+## D213 Linux, 2026-12-15
+
+The [compatibility record](protocol-compatibility.md) covers a Redmi Note 8 running Android Auto 18.1. The Linux `compat` profile opened video and media over USB AOA. Wireless projection reached H.264 display and responsive touch. Speaker playback, microphone quality and reconnect were outside this run. The older checkpoints below describe their respective builds.
+
 ## D213 wired receiver and shared launcher, 2026-12-02
 
 The Linux External Tree at `8d98629` and Luban-Lite at `a65d8259` both pin shared Demo `c7efed8` and SDK `2e03334`. Linux packages an ELF64 RISC-V LP64D receiver from the target root filesystem with each NAND image. Luban-Lite builds the CherryUSB AOA class and verifies its symbols in both D213 RT-Thread application ELFs. Both ports use the running panel driver's capacity, up to five contacts. RT-Thread shares the MPP video sink, playback, microphone and Phone Details UI for USB and developer TCP. The foreground USB path requires selecting a port and attaching the phone after the prompt. [Linux board packages and NAND images](https://github.com/boa-z/luban-carplay-external/actions/runs/46995465596) · [Luban-Lite NAND and OTA](https://github.com/boa-z/luban-lite-carplay/actions/runs/46995480820) · [Shared application tests](https://github.com/boa-z/rt-carplay-demo/actions/runs/46995379982)

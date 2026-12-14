@@ -15,6 +15,8 @@ import sys
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
 parser.add_argument("--upstream", type=Path, required=True)
+parser.add_argument("--legacy-aasdk", type=Path)
+parser.add_argument("--trace", type=Path)
 parser.add_argument("--output", type=Path, default=root / "build/protocol-oracle")
 args = parser.parse_args()
 sha = subprocess.check_output(["git", "-C", str(args.upstream), "rev-parse", "HEAD"], text=True).strip()
@@ -29,7 +31,7 @@ def collect(name):
     for dependency in re.findall(r'^import\s+"([^"]+)"', text, re.M):
         collect(dependency)
 
-for name in ["control/ChannelOpenRequestMessage", "audio/AudioConfigData",
+for name in ["control/ServiceDiscoveryResponseMessage", "control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "av/AVChannelSetupRequestMessage", "av/AVChannelStartIndicationMessage",
              "input/TouchEventData", "video/VideoConfigData", "mic/MicrophoneOpenResponse",
              "navigation/NavigationFocusRequestMessage", "navigation/NavigationFocusResponseMessage",
@@ -122,3 +124,87 @@ for a, b in pairs:
     a.ParseFromString(b.SerializeToString())
     assert a.IsInitialized() and b.IsInitialized()
 print("upstream protobuf interoperability: PASS (" + str(len(pairs)) + " message fixtures, SHA " + sha + ")")
+
+response = upstream("control.ServiceDiscoveryResponseMessage", "ServiceDiscoveryResponse")
+legacy = None
+if args.legacy_aasdk:
+    revision = subprocess.check_output(["git", "-C", str(args.legacy_aasdk), "rev-parse", "HEAD"], text=True).strip()
+    if revision != "046b3b381595509d0939fa84b14a90978f46ff63":
+        raise SystemExit("Unexpected f1xpl/aasdk revision " + revision)
+    directory = args.legacy_aasdk / "aasdk_proto"
+    subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(directory),
+                    "--python_out=" + str(args.output), *sorted(directory.glob("*.proto"))], check=True)
+    legacy = importlib.import_module("ServiceDiscoveryResponseMessage_pb2").ServiceDiscoveryResponse
+
+def check_discovery(raw, modern):
+    message = response.FromString(raw)
+    assert message.IsInitialized() and message.channels
+    channels = {entry.channel_id: entry for entry in message.channels}
+    assert len(channels) == len(message.channels) and all(0 < key <= 255 for key in channels)
+    assert all(len(entry.ListFields()) == 2 for entry in channels.values())
+    video = channels[1].av_channel
+    assert video.stream_type == 3 and len(video.video_configs) == 1
+    config = video.video_configs[0]
+    if modern:
+        assert message.HasField('driver_position') and message.driver_position == 0
+        assert message.HasField('session_configuration') and message.session_configuration == 0
+        assert message.headunit_info.head_unit_make == message.headunit_manufacturer
+        assert message.headunit_info.head_unit_model == message.headunit_model
+        assert message.headunit_info.head_unit_software_version == message.sw_version
+        assert message.display_name == message.head_unit_name
+        assert video.HasField('display_id') and video.display_id == 0
+        assert video.HasField('display_type') and video.display_type == 0
+        assert config.codec == 3 and config.video_fps == 2
+    if 4 in channels:
+        inputs = channels[4].input_channel
+        if modern:
+            assert inputs.HasField('display_id') and inputs.display_id == video.display_id
+        touch, = inputs.touch_screen_configs
+        assert (touch.width, touch.height) == {1: (800, 480), 2: (1280, 720)}[config.video_resolution]
+    if 9 in channels:
+        assert [item.sensor_type for item in channels[9].sensor_channel.sensors] == [10, 13]
+    for channel, kind in ((5, 3), (6, 2), (7, 1)):
+        if channel in channels:
+            audio = channels[channel].av_channel
+            assert audio.stream_type == 1 and audio.audio_type == kind
+            pcm, = audio.audio_configs
+            assert (pcm.sample_rate, pcm.bit_depth, pcm.channel_count) == ((48000, 16, 2) if kind == 3 else (16000, 16, 1))
+    if 8 in channels:
+        mic = channels[8].av_input_channel
+        assert mic.stream_type == 1 and mic.audio_config.sample_rate == 16000
+    if legacy:
+        old = legacy.FromString(raw)
+        assert [item.channel_id for item in old.channels] == list(channels)
+        old_video = old.channels[0].av_channel.video_configs[0]
+        assert old_video.video_resolution == config.video_resolution
+        assert old_video.video_fps == config.video_fps
+        if modern:
+            assert old_video.DESCRIPTOR.fields_by_name['video_fps'].enum_type.values_by_number[2].name == '_60'
+            assert config.DESCRIPTOR.fields_by_name['video_fps'].enum_type.values_by_number[2].name == '_30'
+    message.DiscardUnknownFields()
+    assert message.SerializeToString(deterministic=True) == raw
+    return message
+
+for profile, ids in [('116', [1]), ('142', [1, 4, 2, 3]), ('156', [1, 4, 9, 2, 3]),
+                     ('main', [1, 4, 9, 2, 3]), ('285', [1, 5, 6, 7, 4, 9, 2, 3]),
+                     ('compat', [1, 5, 6, 7, 8, 4, 9, 2, 3])]:
+    body = bytes.fromhex((root / 'tests/data' / f'discovery-{profile}.hex').read_text())
+    if profile.isdigit():
+        assert len(body) + 4 + 5 + 8 + 16 + 2 == int(profile)
+    decoded = check_discovery(body, profile in ('main', '285', 'compat'))
+    if profile == 'compat':
+        info = decoded.headunit_info
+        assert info.make == decoded.head_unit_name
+        assert info.model == decoded.car_model == 'Development board'
+        assert info.year == decoded.car_year == '2026'
+        assert info.vehicle_id == decoded.car_serial == 'Luban-Lab-01'
+        assert info.head_unit_software_build == decoded.sw_build == 'dev'
+        assert decoded.HasField('can_play_native_media_during_vr') and not decoded.can_play_native_media_during_vr
+    assert [item.channel_id for item in decoded.channels] == ids
+    print(f'discovery {profile} PASS body={len(body)} channels={ids}')
+if args.trace:
+    samples = re.findall(r'AA SDP hex=([0-9a-fA-F]+)', args.trace.read_text(errors='replace'))
+    if not samples:
+        raise SystemExit('No AA SDP hex line in trace')
+    for sample in samples:
+        print(check_discovery(bytes.fromhex(sample), True))

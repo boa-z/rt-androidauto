@@ -51,6 +51,9 @@ PB_BIND(aap_NavigationChannel, aap_NavigationChannel, AUTO)
 PB_BIND(aap_Channel, aap_Channel, 2)
 
 
+PB_BIND(aap_HeadUnitInfo, aap_HeadUnitInfo, 2)
+
+
 PB_BIND(aap_Discovery, aap_Discovery, 2)
 
 

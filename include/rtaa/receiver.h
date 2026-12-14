@@ -129,6 +129,9 @@ extern "C"
         int (*navigation_turn)(void *, const rtaa_navigation_turn *);
         void (*navigation_reset)(void *);
         void (*tls_diagnostics)(void *, const rtaa_tls_diagnostics *);
+        void (*channel_opened)(void *, uint8_t channel_id, rtaa_role role);
+        void (*trace_frame)(void *, bool outbound, const rtaa_frame *wire, const uint8_t *plain,
+                            size_t plain_size);
     } rtaa_sink;
     typedef struct
     {
@@ -143,8 +146,7 @@ extern "C"
         /* Includes receiver buffers and TLS wrapper, excludes mbedTLS internal
          * allocations; the port must also enforce its own allocator budget. */
         size_t memory_limit;
-        /* 0 keeps legacy 1.1. Nonzero requests AAP 1.minor (1..7), accepting
-         * a peer's lower supported minor. This does not enable extra services. */
+        /* 0 requests 1.1. Accept MATCH for any supported AAP 1.1 through 1.7. */
         uint16_t protocol_minor;
         /* Optional real hardware key set (including 65536 for rotary), up to
          * 32 distinct positive values. Zero count preserves the legacy set. */
@@ -164,6 +166,12 @@ extern "C"
         /* Bitwise combination of rtaa_sensor_mask values for RTAA_SENSOR.
          * Zero preserves the legacy Night and DrivingStatus advertisement. */
         uint32_t sensor_mask;
+        uint32_t version_write_timeout_ms;
+        uint32_t write_timeout_ms;
+        uint8_t video_fps;
+        bool initial_video_focus;
+        bool idle_ping_after_open;
+        const char *vehicle_model, *vehicle_year, *vehicle_id, *software_build;
     } rtaa_receiver_config;
     typedef struct
     {

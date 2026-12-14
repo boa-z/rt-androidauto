@@ -27,6 +27,7 @@ struct rtaa_receiver
     uint8_t message[RTAA_PLAIN_MAX], cipher[RTAA_FRAME_MAX];
     uint64_t stage_time, last_rx, ping_time, ping_token;
     bool ping_pending, mic_open, closed, navigation_enabled, tls_diagnostics_reported;
+    bool channel_opened;
     uint32_t sensor_subscriptions;
     uint8_t touch_count;
     aap_TouchLocation contacts[RTAA_MAX_TOUCH_CONTACTS];
@@ -132,36 +133,53 @@ static void retire(rtaa_receiver *r)
         r->closed = true;
     }
 }
+static void report_tls(rtaa_receiver *r)
+{
+    rtaa_tls_diagnostics diagnostics;
+    if (r->c.sink.tls_diagnostics && !r->tls_diagnostics_reported &&
+        !rtaa_tls_get_diagnostics(r->tls, &diagnostics))
+    {
+        r->tls_diagnostics_reported = true;
+        r->c.sink.tls_diagnostics(r->c.sink.ctx, &diagnostics);
+    }
+}
 static int fail(rtaa_receiver *r, int rc)
 {
     if (r->state != RTAA_FAILED && r->state != RTAA_CLOSED)
     {
         ++r->stats.errors;
         r->error = rc;
+        if (r->state == RTAA_TLS)
+            report_tls(r);
         retire(r);
         transition(r, RTAA_FAILED, rc);
     }
     return rc;
 }
 static int raw_fragment(rtaa_receiver *r, uint8_t id, uint8_t flags, uint32_t total,
-                        const uint8_t *data, size_t size)
+                        const uint8_t *data, size_t size, size_t plain_size)
 {
     rtaa_frame f = {id, flags, total, data, size};
     size_t written;
     int rc = rtaa_frame_encode(&f, r->wire, sizeof(r->wire), &written);
+    if (!rc && r->c.sink.trace_frame)
+        r->c.sink.trace_frame(r->c.sink.ctx, true, &f, r->message, plain_size);
+    uint32_t timeout = r->c.write_timeout_ms ? r->c.write_timeout_ms : r->c.io_timeout_ms;
+    if (r->state == RTAA_VERSION && r->c.version_write_timeout_ms)
+        timeout = r->c.version_write_timeout_ms;
     if (!rc)
-        rc = rtaa_write_all(&r->c.transport, r->wire, written, r->c.io_timeout_ms);
+        rc = rtaa_write_all(&r->c.transport, r->wire, written, timeout);
     return rc;
 }
 static int send_fragment(rtaa_receiver *r, uint8_t id, uint8_t flags, size_t total, size_t chunk)
 {
     if (!(flags & RTAA_ENCRYPTED))
-        return raw_fragment(r, id, flags, (uint32_t)total, r->message, chunk);
+        return raw_fragment(r, id, flags, (uint32_t)total, r->message, chunk, chunk);
     int rc = rtaa_tls_encrypt(r->tls, r->message, chunk);
     size_t size;
     if (!rc)
         rc = rtaa_tls_output(r->tls, r->cipher, sizeof(r->cipher), &size);
-    return rc ? rc : raw_fragment(r, id, flags, (uint32_t)total, r->cipher, size);
+    return rc ? rc : raw_fragment(r, id, flags, (uint32_t)total, r->cipher, size, chunk);
 }
 static int send_parts(rtaa_receiver *r, uint8_t id, uint16_t message, const uint8_t *prefix,
                       size_t prefix_size, const uint8_t *body, size_t size, bool encrypted,
@@ -196,7 +214,7 @@ static int send_parts(rtaa_receiver *r, uint8_t id, uint16_t message, const uint
             copied += count;
             used += count;
         }
-        uint8_t flags = (encrypted ? RTAA_ENCRYPTED : 0) | (control ? RTAA_CONTROL : 0);
+        uint8_t flags = (encrypted ? RTAA_ENCRYPTED : 0) | (id && control ? RTAA_CONTROL : 0);
         if (!offset)
             flags |= RTAA_FIRST;
         if (offset + chunk == total)
@@ -221,8 +239,8 @@ static int send_pb(rtaa_receiver *r, uint8_t id, uint16_t message, const pb_msgd
     pb_ostream_t out = pb_ostream_from_buffer(r->message + 2, sizeof(r->message) - 2);
     if (!pb_encode(&out, fields, value))
         return RTAA_EBOUNDS;
-    uint8_t flags =
-        RTAA_FIRST | RTAA_LAST | (encrypted ? RTAA_ENCRYPTED : 0) | (control ? RTAA_CONTROL : 0);
+    uint8_t flags = RTAA_FIRST | RTAA_LAST | (encrypted ? RTAA_ENCRYPTED : 0) |
+                    (id && control ? RTAA_CONTROL : 0);
     size_t total = 2 + out.bytes_written;
     return send_fragment(r, id, flags, total, total);
 }
@@ -235,16 +253,7 @@ static int handshake(rtaa_receiver *r)
 {
     int hs = rtaa_tls_handshake(r->tls);
     if (hs < 0)
-    {
-        rtaa_tls_diagnostics diagnostics;
-        if (r->c.sink.tls_diagnostics && !r->tls_diagnostics_reported &&
-            !rtaa_tls_get_diagnostics(r->tls, &diagnostics))
-        {
-            r->c.sink.tls_diagnostics(r->c.sink.ctx, &diagnostics);
-            r->tls_diagnostics_reported = true;
-        }
         return hs;
-    }
     size_t n;
     int rc = rtaa_tls_output(r->tls, r->cipher, sizeof(r->cipher) - 2, &n);
     if (!rc && n)
@@ -253,13 +262,7 @@ static int handshake(rtaa_receiver *r)
         return rc;
     if (hs == RTAA_OK)
     {
-        rtaa_tls_diagnostics diagnostics;
-        if (r->c.sink.tls_diagnostics && !r->tls_diagnostics_reported &&
-            !rtaa_tls_get_diagnostics(r->tls, &diagnostics))
-        {
-            r->c.sink.tls_diagnostics(r->c.sink.ctx, &diagnostics);
-            r->tls_diagnostics_reported = true;
-        }
+        report_tls(r);
         aap_Status auth = {0};
         rc = send_pb(r, 0, 4, aap_Status_fields, &auth, false, true);
         if (!rc)
@@ -286,6 +289,39 @@ static int discovery(rtaa_receiver *r)
     copy_string(d.sw_version, "0.1.0-dev");
     d.has_driver_position = true;
     d.driver_position = 0;
+    if (r->c.vehicle_model)
+    {
+        d.has_car_model = d.has_car_year = d.has_car_serial = d.has_sw_build = true;
+        d.has_can_play_native_media_during_vr = true;
+        d.can_play_native_media_during_vr = false;
+        copy_string(d.car_model, r->c.vehicle_model);
+        copy_string(d.car_year, r->c.vehicle_year);
+        copy_string(d.car_serial, r->c.vehicle_id);
+        copy_string(d.sw_build, r->c.software_build);
+    }
+    bool main_display = r->protocol_minor >= 7 && r->c.channels[RTAA_VIDEO].id;
+    if (main_display)
+    {
+        d.has_session_configuration = d.has_display_name = d.has_headunit_info = true;
+        d.session_configuration = 0;
+        copy_string(d.display_name, d.head_unit_name);
+        aap_HeadUnitInfo *info = &d.headunit_info;
+        info->has_head_unit_make = info->has_head_unit_model =
+            info->has_head_unit_software_version = true;
+        copy_string(info->head_unit_make, d.manufacturer);
+        copy_string(info->head_unit_model, d.model);
+        copy_string(info->head_unit_software_version, d.sw_version);
+        if (d.has_car_model)
+        {
+            info->has_make = info->has_model = info->has_year = info->has_vehicle_id = true;
+            info->has_head_unit_software_build = true;
+            copy_string(info->make, d.head_unit_name);
+            copy_string(info->model, d.car_model);
+            copy_string(info->year, d.car_year);
+            copy_string(info->vehicle_id, d.car_serial);
+            copy_string(info->head_unit_software_build, d.sw_build);
+        }
+    }
     for (unsigned i = 0; i < RTAA_ROLE_COUNT; ++i)
     {
         if (!r->c.channels[i].id)
@@ -301,10 +337,17 @@ static int discovery(rtaa_receiver *r)
             {
                 c->av.video_configs_count = 1;
                 aap_VideoConfig *v = &c->av.video_configs[0];
+                if (main_display)
+                {
+                    c->av.has_display_id = c->av.has_display_type = true;
+                    c->av.display_id = c->av.display_type = 0;
+                    v->has_codec = true;
+                    v->codec = c->av.stream_type;
+                }
                 v->has_video_resolution = v->has_video_fps = v->has_margin_width =
                     v->has_margin_height = v->has_dpi = true;
                 v->video_resolution = video_resolution(&r->c.geometry);
-                v->video_fps = 1;
+                v->video_fps = r->c.video_fps == 30 ? 2 : 1;
                 v->margin_width = r->c.geometry.margin_width;
                 v->margin_height = r->c.geometry.margin_height;
                 v->dpi = r->c.video_dpi ? r->c.video_dpi : 160;
@@ -331,6 +374,8 @@ static int discovery(rtaa_receiver *r)
         {
             c->has_input = true;
             c->input.has_touchscreen = true;
+            c->input.has_display_id = main_display;
+            c->input.display_id = 0;
             c->input.touchscreen.width = r->c.geometry.frame_width;
             c->input.touchscreen.height = r->c.geometry.frame_height;
             c->input.keycodes_count = r->c.input_keycode_count;
@@ -449,7 +494,12 @@ static int control_message(rtaa_receiver *r, uint16_t message, const uint8_t *p,
             return RTAA_EPROTO;
         rc = status(r, (uint8_t)open.channel_id, 8, true);
         if (!rc)
+        {
             r->channels[role].open = true;
+            r->channel_opened = true;
+            if (r->c.sink.channel_opened)
+                r->c.sink.channel_opened(r->c.sink.ctx, (uint8_t)open.channel_id, (rtaa_role)role);
+        }
         return rc;
     }
     if (message == 18)
@@ -508,6 +558,15 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
         rc = send_pb(r, id, 0x8003, aap_SetupResponse_fields, &out, true, false);
         if (!rc)
             c->setup = true;
+        if (!rc && role == RTAA_VIDEO && r->c.initial_video_focus)
+        {
+            rc = r->c.sink.video_focus(r->c.sink.ctx, true);
+            if (!rc)
+            {
+                aap_VideoFocus focus = {1, true, true};
+                rc = send_pb(r, id, 0x8008, aap_VideoFocus_fields, &focus, true, false);
+            }
+        }
         return rc;
     }
     if (message == 0x8001)
@@ -778,6 +837,8 @@ static int on_frame(void *ctx, const rtaa_frame *frame)
     }
     else if (f.channel || r->state >= RTAA_DISCOVERY)
         return RTAA_ESECURITY;
+    if (r->c.sink.trace_frame)
+        r->c.sink.trace_frame(r->c.sink.ctx, false, frame, f.data, f.size);
     int role = role_by_id(r, f.channel);
     if (f.channel && role < 0)
         return RTAA_EPROTO;
@@ -795,9 +856,7 @@ static int on_frame(void *ctx, const rtaa_frame *frame)
     {
         if (r->state == RTAA_VERSION && !f.channel && message == 2)
         {
-            unsigned requested_minor = r->c.protocol_minor ? r->c.protocol_minor : 1;
-            if (n != 6 || p[0] || p[1] != 1 || p[2] || p[3] < 1 || p[3] > requested_minor || p[4] ||
-                p[5])
+            if (n != 6 || p[0] || p[1] != 1 || p[2] || p[3] < 1 || p[3] > 7 || p[4] || p[5])
                 return RTAA_EPROTO;
             r->protocol_minor = p[3];
             transition(r, RTAA_TLS, 0);
@@ -855,9 +914,16 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         !config->session_timeout_ms || !config->heartbeat_ms ||
         config->heartbeat_ms >= config->session_timeout_ms ||
         rtaa_geometry_validate(&config->geometry) || !video_resolution(&config->geometry) ||
-        config->protocol_minor > 7 || config->navigation_interval_ms < 0 ||
-        !valid_name(config->name) || (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
+        (config->video_fps && config->video_fps != 30 && config->video_fps != 60) ||
+        (config->initial_video_focus && !config->sink.video_focus) || config->protocol_minor > 7 ||
+        config->navigation_interval_ms < 0 || !valid_name(config->name) ||
+        (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
         !valid_name(config->manufacturer) || !valid_name(config->model))
+        return RTAA_EINVAL;
+    if ((config->vehicle_model || config->vehicle_year || config->vehicle_id ||
+         config->software_build) &&
+        (!valid_name(config->vehicle_model) || !valid_name(config->vehicle_year) ||
+         !valid_name(config->vehicle_id) || !valid_name(config->software_build)))
         return RTAA_EINVAL;
     size_t total = sizeof(rtaa_receiver) + rtaa_tls_storage_size();
     if (config->input_keycode_count > 32 || config->max_touch_contacts > RTAA_MAX_TOUCH_CONTACTS)
@@ -987,7 +1053,10 @@ int rtaa_receiver_poll(rtaa_receiver *r)
         (r->state == RTAA_CONNECTED && t - r->last_rx >= r->c.session_timeout_ms) ||
         (r->ping_pending && t - r->ping_time >= r->c.session_timeout_ms))
         return fail(r, RTAA_ETIMEOUT);
-    if (r->state == RTAA_CONNECTED && !r->ping_pending && t - r->ping_time >= r->c.heartbeat_ms)
+    bool ping_due = r->c.idle_ping_after_open
+                        ? r->channel_opened && t - r->last_rx >= r->c.heartbeat_ms
+                        : t - r->ping_time >= r->c.heartbeat_ms;
+    if (r->state == RTAA_CONNECTED && !r->ping_pending && ping_due)
     {
         aap_Ping ping = {(int64_t)t};
         r->ping_token = t;

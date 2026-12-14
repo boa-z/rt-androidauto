@@ -29,10 +29,16 @@ message AVChannel {
   optional uint32 audio_type = 2;
   repeated AudioConfig audio_configs = 3;
   repeated VideoConfig video_configs = 4;
+  optional uint32 display_id = 6;
+  optional uint32 display_type = 7;
 }
 message AVInput { optional uint32 stream_type = 1; optional AudioConfig audio_config = 2; }
 message TouchScreen { required uint32 width = 1; required uint32 height = 2; }
-message InputChannel { repeated uint32 keycodes = 1 [packed = true]; optional TouchScreen touchscreen = 2; }
+message InputChannel {
+  repeated uint32 keycodes = 1 [packed = true];
+  optional TouchScreen touchscreen = 2;
+  optional uint32 display_id = 5;
+}
 message Sensor { required uint32 type = 1; }
 message SensorChannel { repeated Sensor sensors = 1; }
 message NavigationChannel { required int32 minimum_interval_ms = 1; required uint32 type = 2; }
@@ -46,14 +52,31 @@ message Channel {
   optional NavigationChannel navigation = 8;
   optional Empty phone = 10;
 }
+message HeadUnitInfo {
+  optional string make = 1;
+  optional string model = 2;
+  optional string year = 3;
+  optional string vehicle_id = 4;
+  optional string head_unit_make = 5;
+  optional string head_unit_model = 6;
+  optional string head_unit_software_build = 7;
+  optional string head_unit_software_version = 8;
+}
 message Discovery {
   repeated Channel channels = 1;
   optional string head_unit_name = 2;
+  optional string car_model = 3;
+  optional string car_year = 4;
+  optional string car_serial = 5;
   optional uint32 driver_position = 6;
   optional string manufacturer = 7;
   optional string model = 8;
   optional string sw_build = 9;
   optional string sw_version = 10;
+  optional bool can_play_native_media_during_vr = 11;
+  optional int32 session_configuration = 13;
+  optional string display_name = 14;
+  optional HeadUnitInfo headunit_info = 17;
 }
 message SetupRequest { required uint32 codec = 1; }
 message SetupResponse { required uint32 status = 1; optional uint32 max_unacked = 2; repeated uint32 configs = 3; }

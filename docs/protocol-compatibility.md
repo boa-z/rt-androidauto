@@ -1,23 +1,58 @@
 # Protocol compatibility and limitations
 
+## D213 discovery checks
+
+On 2026-12-15, the D213 Linux `compat` profile negotiated AAP 1.7 and verified TLS 1.2 with a Redmi Note 8 running PixelOS Android 17 and Android Auto 18.1.664444-release. The first video ChannelOpen request followed the discovery response by 117 ms over USB and 170 ms over wireless in the supplied logs. USB opened video and media. Wireless opened all nine channels and the operator confirmed H.264 display and touch. `Connected` alone records a local response write.
+
+| Wire field | Profile and evidence |
+|---|---|
+| AAP header | Channel 0 uses 0x03 for version, encapsulated TLS and AuthComplete, then 0x0b for encrypted single frames. ChannelOpen response on the service channel uses 0x0f. Setup, focus and service data use 0x0b. The big-endian message ID sits inside the application record. Header length counts the record and excludes the AAP header. |
+| Discovery 1 | One descriptor per enabled transport ID. Video 1, media metadata 2, phone status 3, input 4, PCM 5–7, capture 8 and sensors 9 are Linux assignments. Audio requires an open backend. No Bluetooth, auxiliary display, vehicle controls or Wi-Fi services are inferred. |
+| Discovery 2–12 | Name 2, left driver position 6, maker 7, model 8, version 10. Extended metadata adds model 3, year 4, lab identifier 5, build 9 and explicit false for native playback during voice recognition 11. |
+| Discovery 13–17 | AAP 1.7 video uses mask 13 zero and display name 14 matching 2. HeadUnitInfo 17 carries maker, model and version in 5, 6 and 8. Extended metadata also fills 1–4 and 7. |
+| Video and input | AV 1 is H.264 (3), 4 holds one video config, 6 and 7 explicitly select logical display 0 and MAIN (0). Input 5 targets the same display. Touchscreen 2 contains the video dimensions. USB display uses resolution 1, fps 2, zero margins, 160 DPI and codec 3 in field 10. No extra display or unmeasured physical parameters. |
+| Audio and sensors | PCM type 1, audio roles 3/2/1, 48 kHz stereo or 16 kHz mono, 16-bit samples. Sensor entries are night 10 and driving 13. Capture is opt-in. |
+| After discovery | Echo Ping timestamps, validate ChannelOpen target, answer AVSetup with OK (2), window 1 and config 0. `initial_video_focus` enables projected focus after video setup. Answer subsequent focus requests, acknowledge sensor subscriptions before events and support empty touch-only InputBinding. |
+
+The Linux OpenSSL peer checks record type 23, version 0303 and lengths. For one AES-GCM record, subtract 4 AAP header bytes, 5 record header bytes, 8 explicit nonce bytes, 16 tag bytes and 2 message ID bytes. The 116, 142, 156 and 285 byte USB writes yield 81, 107, 121 and 250 byte protobuf bodies. These fixtures reconstruct configurations from logs. Length alone cannot recover actual device bytes. The C receiver tests compare decrypted output with independent MAIN fixtures with and without playback. Both 37-byte focus and channel responses are possible. Use the message ID to distinguish them.
+
+Run `python scripts/verify-protocol.py --upstream /path/to/open-android-auto --legacy-aasdk /path/to/aasdk` after installing `requirements-dev.txt`. Add `--trace board.log` for a Linux 1.7 `AA_TRACE=1` log. The tool decodes the local discovery body, checks nested descriptors and rejects unknown fields or noncanonical output in this profile. The trace callback borrows frame and plaintext buffers only during the call. It runs before transport writes. Keep raw application payloads out of logs.
+
+| Reference checkout | Reviewed material |
+|---|---|
+| [mrmees/open-android-auto](https://github.com/mrmees/open-android-auto/tree/61eab61c5f9968154ff1a80faa8c0a427b208479/oaa) | GPLv3 family, independent 16.x/17.x protobuf oracle and display routing notes. No claim of 18.1 schema equivalence. |
+| [f1xpl/aasdk](https://github.com/f1xpl/aasdk/tree/046b3b381595509d0939fa84b14a90978f46ff63/aasdk_proto) | GPLv3 family, legacy oracle. FPS 2 means 60 here and 30 in the modern schema. |
+| [opencardev/aasdk](https://github.com/opencardev/aasdk/tree/9bf6adf933665dee26532201719fac14a047ccf1) | GPLv3 family, control framing and modern media enums. |
+| [opencardev/openauto](https://github.com/opencardev/openauto/tree/4cc739b813622739b09352655581072fc4d39280) | GPLv3 family, AndroidAutoEntity nested identity. |
+| [JanRi3D/OpenAuto](https://github.com/JanRi3D/OpenAuto/tree/8aedc833fe057e3bf0e95b7e2a49ea784cfc3a5b) | MIT, channel open, sensor and initial video focus sequencing. |
+| [mrmees/openauto-prodigy](https://github.com/mrmees/openauto-prodigy/tree/3afc5dd8bbacb5ce68e109189b18b14b251fabef) | GPLv3 family, ServiceDiscoveryBuilder display and codec fields. |
+| [andreknieriem/open-headunit](https://github.com/andreknieriem/open-headunit/tree/cc94fb39645516118ef29603c63e5a9b4a6f4fd4) | AGPLv3 family, MAIN display and identity field comparison only. |
+| [mretallack/AndroidAuto](https://github.com/mretallack/AndroidAuto/tree/84a28ab315f905d10ae208a8c90209734a9b047c) | GPLv3 family, Kotlin discovery builder comparison. |
+
+Linux USB, loopback TCP and wireless defer the first local ping until a channel opens and one heartbeat interval passes without inbound traffic. The original inactivity deadline still applies. The `compat` fixture has a 375-byte body and yields a 410-byte AES-GCM frame. Earlier runs with a 250-byte body stalled before ChannelOpen. Extended metadata and microphone channel 8 changed together, so neither has been isolated as necessary.
+
+These are source comparisons. No reference application, third-party credential or external protobuf runtime is embedded by these changes.
+
+## SDK coverage
+
 The current code implements an experimental AAP receiver profile (1.1 by default, configurable 1.1–1.7 negotiation). No Android version, phone model or modern Android Auto APK version has been accepted through device testing. The reviewed Open Android Auto snapshot documents APK 16.1–17.3, including uncertainties and retractions; reading those definitions is not interoperability evidence.
 
 | Surface | SDK implementation | Shared application and remaining work |
 |---|---|---|
-| USB AOA | Requests 51/52/53, six identities, accessory IDs, endpoint descriptor validation, detach and deadline | Linux libusb and RT-Thread CherryUSB follow re-enumeration on an explicitly selected physical route. Host tests exercise both adapters. Phone enumeration, throughput and disconnect timing await board tests. |
+| USB AOA | Requests 51/52/53, six identities, accessory IDs, endpoint descriptor validation, detach and deadline | Linux re-enumerated the phone on route `1-1` in 1118 ms. Host tests exercise Linux libusb and RT-Thread CherryUSB. Throughput and disconnect timing remain open. |
 | AAP framing | Big-endian headers, FIRST/MIDDLE/LAST, bounded stream parsing, per-channel plaintext reassembly | TX uses FIRST/MIDDLE/LAST with plaintext total size, bounded to 65,528 bytes including message ID; microphone PCM up to 65,518 bytes per ACK window slot |
-| TLS | TLS 1.2 client, real encryption/decryption, certificate/key load, CA or explicit fingerprint verification | Multiple complete application records per fragment are supported; a TLS record spanning AAP frames fails explicitly; real Android trust policy not provisioned |
+| TLS | TLS 1.2 client, certificate/key load, CA or explicit fingerprint verification | Linux Android Auto CA verification passed on USB and wireless. A TLS record spanning AAP frames fails explicitly. |
 | Session | Version, TLS, AuthComplete, discovery, dynamic registry, channel open, heartbeat, shutdown, terminal failure and optional bounded reconnect controller | Navigation focus request/response, voice notifications, battery notifications, explicit call-availability output, and legacy envelope-targeted channel close/reopen are implemented. Full modern feature negotiation and service updates remain absent; platform release acknowledgements remain host responsibilities |
-| Video | H.264 capability, setup codec validation, start/session/config, stop, focus callback, timestamp, sink, ACK and byte statistics | Both D213 targets link the shared MPP/DE backend. Linux offers foreground USB or developer TCP with `--display`, RT-Thread offers developer TCP through `aa_video`. Frame latency, actual FPS and physical presentation need board measurements. |
+| Video | H.264 capability, setup codec validation, start/session/config, stop, focus callback, timestamp, sink, ACK and byte statistics | Linux wireless displayed 800×480 video in Fusion. Frame latency and actual FPS remain unmeasured. |
 | Audio | Media/System/Speech PCM capability, start/stop, timestamped sink, audio focus callback and ACK. Without a focus handler, reply to message 18 with state LOSS (3) in message 19 and continue the session. The value matches AASDK `046b3b3` and Open Android Auto `61eab61`. | Linux `--playback PCM` and Luban-Lite `aa_video start IPV4 PORT audio` share the app's playback workers, grant foreground focus and ACK whole payloads after queue admission. Linux has a synthetic TLS peer and PCM recording test. RT-Thread Host tests cover bounded packet admission and worker lifecycle. D213 speaker routing and phone timing await physical acceptance. |
 | Microphone | 16 kHz mono PCM, open/close callback, EC/ANC forwarding, timestamped transmission, bounded ACK window | Linux `--capture PCM` queues four 20 ms blocks. A synthetic peer tests reopen and concurrent playback while withholding microphone ACKs. RT-Thread downsamples `dmic0` and retains one 10 ms block under backpressure. EC/ANC and real assistant/call acceptance remain open. |
-| Input | Configurable one to five concurrent contacts, viewport mapping and release/cancel. Zero to 32 keys, paired press/release, explicit repeat, one-shot long press and signed rotary delta. | The Host TLS peer checks five-contact events, indexed lifts, stable IDs after compaction and serialized button events. The D213 profiles advertise panel touch. Physical buttons, panel accuracy and phone gesture recognition await board acceptance. |
-| Sensors | Selectable Location, CarSpeed, Night and DrivingStatus. Start/update/stop callbacks preserve signed 64-bit intervals. Each stream requires its own subscription. | Integrators supply measured data and scheduling. The shared AA sessions currently omit this channel. |
+| Input | Configurable one to five concurrent contacts, viewport mapping, release/cancel, key repeat, long press and rotary delta | Wireless touch worked on D213 Linux. Five-contact events and indexed lifts have Host coverage. Panel accuracy and physical buttons remain open. |
+| Sensors | Selectable Location, CarSpeed, Night and DrivingStatus. Each stream requires its own subscription. | The Linux bench profile uses fixed Night and DrivingStatus values on channel 9. |
 | Media information | Optional dynamic descriptor field 9, incoming status 0x8001 and text metadata 0x8003, typed callbacks and reset on channel retirement | Strings limited to 255 bytes; album art and metadata fields 5–7 are skipped. Cluster interaction 0x8002, media browsing and CarLocalMedia remain unsupported |
 | Navigation status | Optional semantic descriptor field 8, explicit start/stop, state 0x8003, legacy text turn 0x8004, semantic steps/lanes/destinations 0x8006 and position/ETA 0x8007 | Bounded text/arrays; no icon bytes, legacy 0x8005 or energy forecast 0x8008; no NEXT_TURN_IMAGE capability or full modern CarInfo negotiation |
 | Phone status | Optional empty descriptor field 10, call/signal notifications 0x8001, explicit d-pad/cluster input 0x8002 and reset callbacks | Four calls, 127-byte strings; contact photos skipped; Bluetooth HFP, dial/answer/hangup, DTMF, contacts sync and audio routing are separate and unimplemented |
-| Wireless | Bounded RFCOMM start/credentials, optional WPP 6.0 version probe, raw status, ping, rejection and deadline | Version messages 4/5 have Host coverage. Setup-info 11, end-to-end SDP/pairing, HFP, AP/DHCP and phone reconnection remain open. See [wireless.md](wireless.md). |
-| Product | Independent C SDK with Linux and RT-Thread ports, pinned by both D213 product trees | `rt-carplay-demo` hosts both protocols in the same application. RT-Thread acquires the connection manager for a foreground TCP session. Linux commands acquire an exclusive state-directory lock. Automatic cross-protocol handoff, complete wireless startup, phone, board and DHU verification remain open. |
+| Wireless | RFCOMM startup, WPP 6.0, status, ping, rejection and deadline | Linux reached TCP after BlueZ pairing, HFP negotiation and WPP messages 5 and 7. Setup-info 11, SCO call routing and phone reconnect remain open. See [wireless.md](wireless.md). |
+| Product | Independent C SDK with Linux and RT-Thread ports | Automatic cross-protocol handoff, RT-Thread board acceptance and DHU testing remain open. |
 
 ## Schema profile
 
@@ -33,7 +68,7 @@ This is not a verbatim or complete upstream schema distribution. Message names a
 
 Important corrections carried into this profile: AV Setup field 1 is the media codec, not a configuration index; ChannelOpen priority is signed zigzag; AVStart carries required session and config; ACK uses that session; Speech=1, System=2, Media=3; VideoFocusRequest uses fields 2 and 3; InputEvent touch is field 3. Sensor request uses required sensor type and signed int64 interval. Video margins represent total width/height, not each edge.
 
-Unsupported messages fail explicitly in the current dispatcher. This conservative behavior may need adjustment for optional extensions after trace-based review. Session tests use an independent real mbedTLS server with test message injection, rather than a phone. They exercise production parsing, TLS and dispatch; they do not independently prove every injected message's real-phone direction or timing. `ANDROID_PHONE_NOT_RUN`, `D213_HARDWARE_NOT_RUN` and `GOOGLE_DHU_NOT_RUN` remain mandatory labels.
+Unsupported messages fail explicitly. Host session tests inject messages through an independent mbedTLS server. The board results above apply only to the observed services and phone version.
 
 ## Extension checkpoint
 
