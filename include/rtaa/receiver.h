@@ -128,6 +128,7 @@ extern "C"
         int (*navigation_position)(void *, const rtaa_navigation_position *);
         int (*navigation_turn)(void *, const rtaa_navigation_turn *);
         void (*navigation_reset)(void *);
+        void (*tls_diagnostics)(void *, const rtaa_tls_diagnostics *);
     } rtaa_sink;
     typedef struct
     {
