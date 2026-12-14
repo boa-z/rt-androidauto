@@ -4,6 +4,17 @@
 
 [English](README.md)
 
+## 安装 Linux SDK
+
+```sh
+cmake -S . -B build/sdk -DRTAA_TESTS=OFF -DRTAA_MBEDTLS_SOURCE=/path/to/mbedtls-2.28 -DCMAKE_INSTALL_PREFIX="$PWD/prefix"
+cmake --build build/sdk --target install -j4
+cmake -S examples/installed -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/prefix"
+cmake --build build/consumer
+```
+
+[独立应用示例](examples/installed) 只使用公开头文件。Make 工程可把 `prefix/lib/pkgconfig` 加入 `PKG_CONFIG_PATH`，使用 `pkg-config --cflags --libs rtandroidauto` 获取参数。源码集成可在 `add_subdirectory` 后链接 `rtandroidauto::core`。作为子工程时测试和安装默认关闭。双协议部署先把 rtcarplay 安装到同一前缀，再把 `-DRTAA_MBEDTLS_SOURCE=...` 换成 `-DRTAA_CARPLAY_TLS=ON`，共享 TLS 实现。未指定这两个选项时使用系统 Mbed TLS 2.28。
+
 当前交付是可独立构建、经过 Host 测试的首版 SDK，包含 C11 的 AOA 控制请求、AAP 流解析和按通道分片重组、mbedTLS TLS 1.2 后端、nanopb 服务发现、基础 H.264/PCM/麦克风会话、输入和基础传感器。协议核心不依赖 RT-Thread、D213、MPP、CherryUSB、LVGL 或 rt-carplay。可选 RT-Thread Port 提供分配器和单调时钟。
 
 SDK 已实现有界重连、协商按键、按键重复与长按，以及最多五个并发触点。Linux evdev 和 RT-Thread 面板按驱动上报的点数接入，共用 Mobility Cockpit UI。Host 测试覆盖五指按下、移动、中间触点抬起和取消。D213 Linux 与 Luban-Lite 固件均包含实验性 USB AOA 接收器，手机手势与面板精度待实测。无线协议核心支持 RFCOMM 启动和可选的 WPP 6.0 版本探测，完整蓝牙配对、Wi-Fi 自动连接和跨协议切换仍待集成。[多点触控依据与生命周期](docs/connection-lifecycle.md) · [无线协议范围](docs/wireless.md)
