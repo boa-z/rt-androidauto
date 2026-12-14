@@ -26,7 +26,7 @@ struct rtaa_receiver
     uint8_t control_data[65536], plain[RTAA_PLAIN_MAX], wire[RTAA_FRAME_MAX + 8];
     uint8_t message[RTAA_PLAIN_MAX], cipher[RTAA_FRAME_MAX];
     uint64_t stage_time, last_rx, ping_time, ping_token;
-    bool ping_pending, mic_open, closed, navigation_enabled;
+    bool ping_pending, mic_open, closed, navigation_enabled, tls_diagnostics_reported;
     uint32_t sensor_subscriptions;
     uint8_t touch_count;
     aap_TouchLocation contacts[RTAA_MAX_TOUCH_CONTACTS];
@@ -235,7 +235,16 @@ static int handshake(rtaa_receiver *r)
 {
     int hs = rtaa_tls_handshake(r->tls);
     if (hs < 0)
+    {
+        rtaa_tls_diagnostics diagnostics;
+        if (r->c.sink.tls_diagnostics && !r->tls_diagnostics_reported &&
+            !rtaa_tls_get_diagnostics(r->tls, &diagnostics))
+        {
+            r->c.sink.tls_diagnostics(r->c.sink.ctx, &diagnostics);
+            r->tls_diagnostics_reported = true;
+        }
         return hs;
+    }
     size_t n;
     int rc = rtaa_tls_output(r->tls, r->cipher, sizeof(r->cipher) - 2, &n);
     if (!rc && n)
@@ -244,6 +253,13 @@ static int handshake(rtaa_receiver *r)
         return rc;
     if (hs == RTAA_OK)
     {
+        rtaa_tls_diagnostics diagnostics;
+        if (r->c.sink.tls_diagnostics && !r->tls_diagnostics_reported &&
+            !rtaa_tls_get_diagnostics(r->tls, &diagnostics))
+        {
+            r->c.sink.tls_diagnostics(r->c.sink.ctx, &diagnostics);
+            r->tls_diagnostics_reported = true;
+        }
         aap_Status auth = {0};
         rc = send_pb(r, 0, 4, aap_Status_fields, &auth, false, true);
         if (!rc)

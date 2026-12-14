@@ -89,6 +89,14 @@ static void run(bool wrong_pin)
     }
     else
     {
+        if (rc || !rtaa_tls_ready(t) || !s->ready)
+        {
+            rtaa_tls_diagnostics diagnostics;
+            assert(!rtaa_tls_get_diagnostics(t, &diagnostics));
+            fprintf(stderr, "TLS handshake rc=%d error=%d verify=0x%08x peer=%s issuer=%s\n",
+                    rc, diagnostics.error_code, diagnostics.verify_flags,
+                    diagnostics.peer_subject, diagnostics.peer_issuer);
+        }
         assert(!rc && rtaa_tls_ready(t) && s->ready);
         assert(!strcmp(mbedtls_ssl_get_version(&s->ssl), "TLSv1.2"));
         const uint8_t text[] = "real TLS application data";
