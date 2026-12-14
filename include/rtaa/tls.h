@@ -13,16 +13,35 @@ extern "C"
         void *(*allocate)(void *, size_t);
         void (*release)(void *, void *);
     } rtaa_allocator;
+    typedef enum
+    {
+        RTAA_TLS_CA_HOSTNAME = 0,
+        RTAA_TLS_ANDROID_AUTO_CA = 1,
+        RTAA_TLS_CERT_PINNING = 2
+    } rtaa_tls_trust_policy;
+    typedef struct
+    {
+        int error_code;
+        uint32_t verify_flags;
+        bool handshake_complete;
+        char tls_version[16];
+        char cipher_suite[64];
+        char peer_subject[256];
+        char peer_issuer[256];
+        char peer_not_before[24];
+        char peer_not_after[24];
+        uint8_t peer_sha256[32];
+    } rtaa_tls_diagnostics;
     typedef struct
     {
         rtaa_allocator memory;
         const uint8_t *certificate, *private_key, *ca;
         size_t certificate_size, private_key_size, ca_size;
+        rtaa_tls_trust_policy trust_policy;
         int (*random)(void *, uint8_t *, size_t);
         void *random_ctx;
-        /* Explicit trust policy for an Android peer certificate. Return 0 to
-         * accept the SHA256 fingerprint. NULL uses CA + hostname verification.
-         * This hook may implement provisioned pinning; never accept blindly. */
+        /* Pinning callback receives the SHA-256 hash of the peer leaf. Return
+         * zero only for a provisioned, trusted pin. */
         int (*peer_fingerprint)(void *, const uint8_t sha256[32]);
         void *peer_ctx;
         const char *hostname;
@@ -38,6 +57,7 @@ extern "C"
     int rtaa_tls_decrypt(rtaa_tls *, uint8_t *, size_t, size_t *);
     bool rtaa_tls_ready(const rtaa_tls *);
     size_t rtaa_tls_pending(const rtaa_tls *);
+    int rtaa_tls_get_diagnostics(const rtaa_tls *, rtaa_tls_diagnostics *);
     size_t rtaa_tls_storage_size(void);
 #ifdef __cplusplus
 }

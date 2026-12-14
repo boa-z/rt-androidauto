@@ -114,6 +114,9 @@ static rtaa_tls_config tls_config(peer *s)
     c.certificate_size = mbedtls_test_cli_crt_rsa_pem_len;
     c.private_key = (const uint8_t *)mbedtls_test_cli_key_rsa_pem;
     c.private_key_size = mbedtls_test_cli_key_rsa_pem_len;
+    c.ca = (const uint8_t *)mbedtls_test_ca_crt_rsa_sha256_pem;
+    c.ca_size = mbedtls_test_ca_crt_rsa_sha256_pem_len;
+    c.trust_policy = RTAA_TLS_CERT_PINNING;
     c.random = mbedtls_ctr_drbg_random;
     c.random_ctx = &s->rng;
     c.peer_fingerprint = pin;

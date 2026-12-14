@@ -1,6 +1,54 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "peer.h"
 #include <stdio.h>
+static size_t read_ca(uint8_t *buffer, size_t capacity)
+{
+    FILE *file = fopen("tests/data/gal-root.pem", "rb");
+    assert(file);
+    size_t size = fread(buffer, 1, capacity, file);
+    assert(!ferror(file) && feof(file));
+    fclose(file);
+    assert(size && size < capacity);
+    buffer[size] = 0;
+    return size + 1;
+}
+static void test_trust_policies(void)
+{
+    peer *s = calloc(1, sizeof(*s));
+    assert(s);
+    peer_init(s);
+    uint8_t ca[4096];
+    size_t ca_size = read_ca(ca, sizeof(ca));
+    rtaa_tls_config c = tls_config(s);
+    c.trust_policy = RTAA_TLS_ANDROID_AUTO_CA;
+    c.ca = ca;
+    c.ca_size = ca_size;
+    c.peer_fingerprint = NULL;
+    c.peer_ctx = NULL;
+    rtaa_tls *tls = NULL;
+    assert(!rtaa_tls_create(&c, &tls));
+    rtaa_tls_destroy(tls);
+
+    c.ca = (const uint8_t *)mbedtls_test_srv_crt_rsa_sha256_pem;
+    c.ca_size = mbedtls_test_srv_crt_rsa_sha256_pem_len;
+    assert(rtaa_tls_create(&c, &tls) == RTAA_ESECURITY && !tls);
+
+    c = tls_config(s);
+    c.trust_policy = RTAA_TLS_CA_HOSTNAME;
+    c.ca = ca;
+    c.ca_size = ca_size;
+    c.hostname = NULL;
+    assert(rtaa_tls_create(&c, &tls) == RTAA_EINVAL && !tls);
+
+    c = tls_config(s);
+    c.trust_policy = RTAA_TLS_CERT_PINNING;
+    c.ca = ca;
+    c.ca_size = ca_size;
+    assert(!rtaa_tls_create(&c, &tls));
+    rtaa_tls_destroy(tls);
+    peer_free(s);
+    free(s);
+}
 static void exchange(rtaa_tls *t, peer *s)
 {
     uint8_t out[RTAA_FRAME_MAX];
@@ -69,6 +117,7 @@ int main(void)
 {
     run(false);
     run(true);
+    test_trust_policies();
     rtaa_tls *t = (rtaa_tls *)(uintptr_t)1;
     assert(rtaa_tls_create(NULL, &t) == RTAA_EINVAL && !t);
     printf("TLS: PASS; wrapper storage=%zu bytes\n", rtaa_tls_storage_size());
