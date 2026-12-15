@@ -29,7 +29,7 @@ Run `python scripts/verify-protocol.py --upstream /path/to/open-android-auto --l
 | [andreknieriem/open-headunit](https://github.com/andreknieriem/open-headunit/tree/cc94fb39645516118ef29603c63e5a9b4a6f4fd4) | AGPLv3 family, MAIN display and identity field comparison only. |
 | [mretallack/AndroidAuto](https://github.com/mretallack/AndroidAuto/tree/84a28ab315f905d10ae208a8c90209734a9b047c) | GPLv3 family, Kotlin discovery builder comparison. |
 
-Linux USB, loopback TCP and wireless defer the first local ping until a channel opens and one heartbeat interval passes without inbound traffic. The original inactivity deadline still applies. The `compat` fixture has a 375-byte body and yields a 410-byte AES-GCM frame. Earlier runs with a 250-byte body stalled before ChannelOpen. Extended metadata and microphone channel 8 changed together, so neither has been isolated as necessary.
+Linux USB, loopback TCP and wireless defer the first local ping until a channel opens and one heartbeat interval passes without inbound traffic. The original inactivity deadline still applies. The four fixtures have protobuf sizes `baseline` 250 B, `identity` 358 B, `mic` 267 B and `compat` 375 B. Channel 8 adds only a 16 kHz mono 16-bit PCM input. The independent decoder removes this descriptor and compares the remaining bytes within both pairs. On the reported handset, `baseline` and USB `identity` stalled before ChannelOpen; `mic default` produced video and touch on both transports. Extended identity was not needed here. This is not evidence that every phone requires a microphone or that audio capture was verified.
 
 These are source comparisons. No reference application, third-party credential or external protobuf runtime is embedded by these changes.
 

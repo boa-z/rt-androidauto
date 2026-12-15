@@ -1,0 +1,47 @@
+name: Native protocol regression
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CC: clang
+      CXX: clang++
+      ASAN_OPTIONS: detect_leaks=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Mbed-TLS/mbedtls
+          ref: 5e146adef63b326b04282252639bebc2730939c6
+          path: .deps/mbedtls
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm
+      - run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DRTAA_COVERAGE=ON -DRTAA_SANITIZERS=ON -DRTAA_MBEDTLS_SOURCE="$PWD/.deps/mbedtls"
+          cmake --build build -j4
+      - shell: bash
+        working-directory: build
+        run: |
+          set -o pipefail
+          scope=()
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then scope=(-L '^protocol$'); fi
+          LLVM_PROFILE_FILE="$PWD/%m-%p.profraw" ctest --no-tests=error --timeout 120 --output-on-failure "${scope[@]}" |& tee regression.log
+          llvm-profdata merge -sparse ./*.profraw -o run.profdata
+          objects=()
+          for object in CMakeFiles/rtaa.dir/{src,port/linux}/*.c.o; do objects+=(-object "$object"); done
+          llvm-cov report "${objects[@]}" -instr-profile=run.profdata | tee coverage.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: androidauto-native-regression
+          retention-days: 7
+          path: |
+            build/regression.log
+            build/coverage.txt

@@ -46,8 +46,8 @@ int main(void)
     rtaa_lwip_socket owner = RTAA_LWIP_SOCKET_INIT;
     rtaa_transport io;
     assert(rtaa_lwip_socket_adopt(&owner, client, &io) == RTAA_EINVAL);
-    struct sockaddr_in address = {.sin_family = AF_INET,
-                                  .sin_addr = {.s_addr = PP_HTONL(0xc0000201)}};
+    struct sockaddr_in address = { .sin_family = AF_INET,
+                                   .sin_addr = { .s_addr = PP_HTONL(0xc0000201) } };
     socklen_t size = sizeof(address);
     assert(!lwip_bind(listener, (struct sockaddr *)&address, size));
     assert(!lwip_getsockname(listener, (struct sockaddr *)&address, &size));

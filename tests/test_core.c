@@ -22,7 +22,7 @@ static int frame(void *ctx, const rtaa_frame *f)
 }
 static void framing(void)
 {
-    rtaa_frame f = {197, RTAA_FIRST | RTAA_LAST | RTAA_ENCRYPTED, 0, (const uint8_t *)"payload", 7};
+    rtaa_frame f = { 197, RTAA_FIRST | RTAA_LAST | RTAA_ENCRYPTED, 0, (const uint8_t *)"payload", 7 };
     uint8_t data[64];
     size_t n;
     assert(!rtaa_frame_encode(&f, data, sizeof(data), &n));
@@ -41,7 +41,7 @@ static void framing(void)
     }
     rtaa_parser p;
     rtaa_parser_reset(&p);
-    uint8_t bad[] = {0, 0xff, 0, 2, 0, 1};
+    uint8_t bad[] = { 0, 0xff, 0, 2, 0, 1 };
     assert(rtaa_parser_feed(&p, bad, sizeof(bad), frame, NULL) == RTAA_EPROTO);
     assert(rtaa_parser_feed(&p, data, n, frame, NULL) == RTAA_ESTATE);
     f.size = SIZE_MAX;
@@ -66,10 +66,10 @@ static void framing(void)
 static void assembly(void)
 {
     uint8_t one[16], two[16];
-    rtaa_assembly a = {1, 0, one, sizeof(one), 0, 0, false};
-    rtaa_assembly b = {99, 0, two, sizeof(two), 0, 0, false};
+    rtaa_assembly a = { 1, 0, one, sizeof(one), 0, 0, false };
+    rtaa_assembly b = { 99, 0, two, sizeof(two), 0, 0, false };
     bool complete;
-    rtaa_frame f = {1, RTAA_FIRST, 6, (const uint8_t *)"ab", 2};
+    rtaa_frame f = { 1, RTAA_FIRST, 6, (const uint8_t *)"ab", 2 };
     assert(!rtaa_assembly_push(&a, &f, &complete) && !complete);
     f.channel = 99;
     assert(!rtaa_assembly_push(&b, &f, &complete) && !complete);
@@ -134,18 +134,19 @@ static int write_bytes(void *ctx, const uint8_t *p, size_t n, uint32_t timeout)
 {
     fake *f = ctx;
     assert(p && timeout);
-    return f->zero ? 0 : n > 3 ? 3 : (int)n;
+    return f->zero ? 0 : n > 3 ? 3
+                               : (int)n;
 }
 static void aoa(void)
 {
-    fake f = {0};
-    rtaa_aoa a = {0};
-    rtaa_usb_control usb = {&f, control, cancel};
-    const char *strings[] = {"maker", "model", "Android Auto", "1", "https://example.org", "unit"};
+    fake f = { 0 };
+    rtaa_aoa a = { 0 };
+    rtaa_usb_control usb = { &f, control, cancel };
+    const char *strings[] = { "maker", "model", "Android Auto", "1", "https://example.org", "unit" };
     assert(!rtaa_aoa_begin(&a, &usb, strings, 100));
     assert(f.step == 8);
-    uint8_t descriptor[] = {9, 2, 32, 0, 1,    1, 0, 0x80, 50, 9, 4, 0,    0, 2, 0xff, 0xff,
-                            0, 0, 7,  5, 0x81, 2, 0, 2,    0,  7, 5, 0x02, 2, 0, 2,    0};
+    uint8_t descriptor[] = { 9, 2, 32, 0, 1, 1, 0, 0x80, 50, 9, 4, 0, 0, 2, 0xff, 0xff,
+                             0, 0, 7, 5, 0x81, 2, 0, 2, 0, 7, 5, 0x02, 2, 0, 2, 0 };
     assert(!rtaa_aoa_bind(&a, 0x18d1, 0x2d01, descriptor, sizeof(descriptor), 200));
     assert(a.state == RTAA_AOA_READY && a.endpoint_in == 0x81 && a.endpoint_out == 2);
     rtaa_aoa_detach(&a);
@@ -169,12 +170,12 @@ static void aoa(void)
 }
 static void transport(void)
 {
-    fake f = {0};
-    rtaa_transport t = {&f, NULL, write_bytes, clock_ms, cancel, NULL};
+    fake f = { 0 };
+    rtaa_transport t = { &f, NULL, write_bytes, clock_ms, cancel, NULL };
     assert(!rtaa_write_all(&t, (const uint8_t *)"0123456789", 10, 20));
     f.zero = true;
     assert(rtaa_write_all(&t, (const uint8_t *)"x", 1, 20) == RTAA_ETIMEOUT);
-    rtaa_geometry g = {1280, 720, 512, 120, 0, 0, 768, 600};
+    rtaa_geometry g = { 1280, 720, 512, 120, 0, 0, 768, 600 };
     uint16_t x, y;
     assert(!rtaa_touch_map(&g, 0, 0, &x, &y) && x == 256 && y == 60);
     assert(!rtaa_touch_map(&g, 767, 599, &x, &y) && x == 1023 && y == 659);

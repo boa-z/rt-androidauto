@@ -108,8 +108,8 @@ static int pin(void *ctx, const uint8_t hash[32])
 }
 static rtaa_tls_config tls_config(peer *s)
 {
-    rtaa_tls_config c = {0};
-    c.memory = (rtaa_allocator){NULL, allocate, release};
+    rtaa_tls_config c = { 0 };
+    c.memory = (rtaa_allocator){ NULL, allocate, release };
     c.certificate = (const uint8_t *)mbedtls_test_cli_crt_rsa_pem;
     c.certificate_size = mbedtls_test_cli_crt_rsa_pem_len;
     c.private_key = (const uint8_t *)mbedtls_test_cli_key_rsa_pem;

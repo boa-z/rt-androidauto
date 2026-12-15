@@ -22,7 +22,7 @@ static int transfer(rtaa_lwip_socket *owner, uint8_t *input, const uint8_t *outp
     uint64_t elapsed = 0;
     do
     {
-        struct pollfd pending = {owner->fd, input ? POLLIN : POLLOUT, 0};
+        struct pollfd pending = { owner->fd, input ? POLLIN : POLLOUT, 0 };
         uint64_t left = timeout - elapsed;
         int ready = lwip_poll(&pending, 1, left > INT_MAX ? INT_MAX : (int)left);
         if (ready > 0)
@@ -79,8 +79,8 @@ int rtaa_lwip_socket_adopt(rtaa_lwip_socket *owner, int fd, rtaa_transport *tran
         lwip_getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &size) || type != SOCK_STREAM ||
         lwip_getpeername(fd, (struct sockaddr *)&peer, &peer_size))
         return RTAA_EINVAL;
-    *owner = (rtaa_lwip_socket){fd, {0, 0, false}};
+    *owner = (rtaa_lwip_socket){ fd, { 0, 0, false } };
     *transport =
-        (rtaa_transport){owner, read_socket, write_socket, now_ms, cancel_socket, close_socket};
+        (rtaa_transport){ owner, read_socket, write_socket, now_ms, cancel_socket, close_socket };
     return RTAA_OK;
 }

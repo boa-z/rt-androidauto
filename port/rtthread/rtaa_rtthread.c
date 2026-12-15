@@ -13,7 +13,7 @@ static void release(void *ctx, void *p)
 }
 rtaa_allocator rtaa_rtthread_allocator(void)
 {
-    return (rtaa_allocator){NULL, allocate, release};
+    return (rtaa_allocator){ NULL, allocate, release };
 }
 uint64_t rtaa_rtthread_now_ms(void *ctx)
 {

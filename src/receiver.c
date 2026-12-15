@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "rtaa/receiver.h"
+#include "rtaa/version.h"
 #include "status.h"
 #include "aap.pb.h"
 #include <pb_decode.h>
@@ -35,7 +36,27 @@ struct rtaa_receiver
     uint16_t protocol_minor;
     rtaa_statistics stats;
 };
-static const uint32_t input_keys[] = {3, 4, 5, 6, 19, 20, 21, 23};
+static const uint32_t input_keys[] = { 3, 4, 5, 6, 19, 20, 21, 23 };
+int rtaa_receiver_snapshot(const rtaa_receiver *r, rtaa_snapshot *out)
+{
+    if (!r || !out)
+        return RTAA_EINVAL;
+    *out = (rtaa_snapshot){ .state = r->state,
+                            .error = r->error,
+                            .protocol_minor = r->protocol_minor,
+                            .statistics = r->stats };
+    for (unsigned role = 0; role < RTAA_ROLE_COUNT; ++role)
+    {
+        uint32_t mask = UINT32_C(1) << role;
+        if (r->c.channels[role].id)
+            out->configured_roles |= mask;
+        if (r->channels[role].open)
+            out->open_roles |= mask;
+        if (r->channels[role].streaming || (role == RTAA_MIC && r->mic_open))
+            out->streaming_roles |= mask;
+    }
+    return RTAA_OK;
+}
 static uint32_t key_mask(const rtaa_receiver *r, uint32_t key)
 {
     for (unsigned i = 0; i < r->c.input_keycode_count; ++i)
@@ -159,7 +180,7 @@ static int fail(rtaa_receiver *r, int rc)
 static int raw_fragment(rtaa_receiver *r, uint8_t id, uint8_t flags, uint32_t total,
                         const uint8_t *data, size_t size, size_t plain_size)
 {
-    rtaa_frame f = {id, flags, total, data, size};
+    rtaa_frame f = { id, flags, total, data, size };
     size_t written;
     int rc = rtaa_frame_encode(&f, r->wire, sizeof(r->wire), &written);
     if (!rc && r->c.sink.trace_frame)
@@ -189,9 +210,9 @@ static int send_parts(rtaa_receiver *r, uint8_t id, uint16_t message, const uint
      * stack buffer. Total is the plaintext size, including the message ID. */
     if (prefix_size > 65526 || size > 65526 - prefix_size)
         return RTAA_EBOUNDS;
-    uint8_t header[2] = {(uint8_t)(message >> 8), (uint8_t)message};
-    const uint8_t *parts[] = {header, prefix, body};
-    const size_t lengths[] = {2, prefix_size, size};
+    uint8_t header[2] = { (uint8_t)(message >> 8), (uint8_t)message };
+    const uint8_t *parts[] = { header, prefix, body };
+    const size_t lengths[] = { 2, prefix_size, size };
     size_t total = 2 + prefix_size + size;
     size_t offset = 0, part = 0, used = 0;
     while (offset < total)
@@ -246,7 +267,7 @@ static int send_pb(rtaa_receiver *r, uint8_t id, uint16_t message, const pb_msgd
 }
 static int status(rtaa_receiver *r, uint8_t id, uint16_t message, bool control)
 {
-    aap_Status value = {0};
+    aap_Status value = { 0 };
     return send_pb(r, id, message, aap_Status_fields, &value, true, control);
 }
 static int handshake(rtaa_receiver *r)
@@ -263,7 +284,7 @@ static int handshake(rtaa_receiver *r)
     if (hs == RTAA_OK)
     {
         report_tls(r);
-        aap_Status auth = {0};
+        aap_Status auth = { 0 };
         rc = send_pb(r, 0, 4, aap_Status_fields, &auth, false, true);
         if (!rc)
             transition(r, RTAA_DISCOVERY, 0);
@@ -286,7 +307,7 @@ static int discovery(rtaa_receiver *r)
     copy_string(d.head_unit_name, r->c.name);
     copy_string(d.manufacturer, r->c.manufacturer);
     copy_string(d.model, r->c.model);
-    copy_string(d.sw_version, "0.1.0-dev");
+    copy_string(d.sw_version, RTAA_VERSION_STRING);
     d.has_driver_position = true;
     d.driver_position = 0;
     if (r->c.vehicle_model)
@@ -355,12 +376,13 @@ static int discovery(rtaa_receiver *r)
             else
             {
                 c->av.has_audio_type = true;
-                c->av.audio_type = i == RTAA_MEDIA ? 3 : i == RTAA_SYSTEM ? 2 : 1;
+                c->av.audio_type = i == RTAA_MEDIA ? 3 : i == RTAA_SYSTEM ? 2
+                                                                          : 1;
                 c->av.audio_configs_count = 1;
                 uint32_t rate;
                 uint8_t channels;
                 audio_format((rtaa_role)i, &rate, &channels);
-                c->av.audio_configs[0] = (aap_AudioConfig){rate, 16, channels};
+                c->av.audio_configs[0] = (aap_AudioConfig){ rate, 16, channels };
             }
         }
         else if (i == RTAA_MIC)
@@ -368,7 +390,7 @@ static int discovery(rtaa_receiver *r)
             c->has_av_input = true;
             c->av_input.has_stream_type = c->av_input.has_audio_config = true;
             c->av_input.stream_type = 1;
-            c->av_input.audio_config = (aap_AudioConfig){16000, 16, 1};
+            c->av_input.audio_config = (aap_AudioConfig){ 16000, 16, 1 };
         }
         else if (i == RTAA_INPUT)
         {
@@ -447,9 +469,9 @@ static int control_message(rtaa_receiver *r, uint16_t message, const uint8_t *p,
         int rc = decode(aap_BatteryStatus_fields, &v, p, n);
         if (rc || (v.has_battery_level && v.battery_level > 100))
             return RTAA_EPROTO;
-        rtaa_battery_status battery = {v.has_battery_level,    v.has_time_remaining_s,
-                                       v.has_critical_battery, v.battery_level,
-                                       v.time_remaining_s,     v.critical_battery};
+        rtaa_battery_status battery = { v.has_battery_level, v.has_time_remaining_s,
+                                        v.has_critical_battery, v.battery_level,
+                                        v.time_remaining_s, v.critical_battery };
         if (r->c.sink.battery_status)
             r->c.sink.battery_status(r->c.sink.ctx, &battery);
         return RTAA_OK;
@@ -514,7 +536,7 @@ static int control_message(rtaa_receiver *r, uint16_t message, const uint8_t *p,
             return focus;
         if (focus < 1 || focus > 7)
             return RTAA_EINVAL;
-        aap_FocusResponse out = {(uint32_t)focus};
+        aap_FocusResponse out = { (uint32_t)focus };
         return send_pb(r, 0, 19, aap_FocusResponse_fields, &out, true, true);
     }
     if (message == 15)
@@ -554,7 +576,7 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
         int rc = decode(aap_SetupRequest_fields, &v, p, n);
         if (rc || v.codec != (role == RTAA_VIDEO ? 3u : 1u))
             return RTAA_ENOTSUP;
-        aap_SetupResponse out = {2, true, 1, 1, {0}};
+        aap_SetupResponse out = { 2, true, 1, 1, { 0 } };
         rc = send_pb(r, id, 0x8003, aap_SetupResponse_fields, &out, true, false);
         if (!rc)
             c->setup = true;
@@ -563,7 +585,7 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
             rc = r->c.sink.video_focus(r->c.sink.ctx, true);
             if (!rc)
             {
-                aap_VideoFocus focus = {1, true, true};
+                aap_VideoFocus focus = { 1, true, true };
                 rc = send_pb(r, id, 0x8008, aap_VideoFocus_fields, &focus, true, false);
             }
         }
@@ -609,10 +631,16 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
             return RTAA_EPROTO;
         if (!r->c.sink.video_focus)
             return RTAA_ENOTSUP;
+        if (v.mode == 2)
+        {
+            rc = rtaa_receiver_release_input(r, now(r) * 1000);
+            if (rc)
+                return rc;
+        }
         rc = r->c.sink.video_focus(r->c.sink.ctx, v.mode == 1);
         if (rc)
             return rc;
-        aap_VideoFocus out = {v.mode, true, false};
+        aap_VideoFocus out = { v.mode, true, false };
         return send_pb(r, id, 0x8008, aap_VideoFocus_fields, &out, true, false);
     }
     if (message == 0 || message == 1)
@@ -666,7 +694,7 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
         int rc = decode(aap_MediaStatus_fields, &v, p, n);
         if (rc || (v.has_state && v.state > 4))
             return RTAA_EPROTO;
-        rtaa_media_status out = {0};
+        rtaa_media_status out = { 0 };
         out.has_state = v.has_state;
         out.has_source_app = v.has_source_app;
         out.has_position_seconds = v.has_position_seconds;
@@ -687,7 +715,7 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
         int rc = decode(aap_MediaMetadata_fields, &v, p, n);
         if (rc)
             return rc;
-        rtaa_media_metadata out = {0};
+        rtaa_media_metadata out = { 0 };
         out.has_title = v.has_title;
         out.has_artist = v.has_artist;
         out.has_album = v.has_album;
@@ -757,7 +785,7 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
             rc = r->c.sink.microphone(r->c.sink.ctx, v.open, 16000, v.ec, v.anc);
             if (rc == RTAA_ENOTSUP && v.open && r->c.microphone_status_first)
             {
-                aap_MicStatusResponse rejected = {1, false, 0};
+                aap_MicStatusResponse rejected = { 1, false, 0 };
                 return send_pb(r, id, 0x8006, aap_MicStatusResponse_fields, &rejected, true, false);
             }
             if (rc)
@@ -770,16 +798,16 @@ static int service_message(rtaa_receiver *r, rtaa_role role, uint16_t message, c
         }
         if (r->c.microphone_status_first)
         {
-            aap_MicStatusResponse out = {0, true, c->session};
+            aap_MicStatusResponse out = { 0, true, c->session };
             rc = send_pb(r, id, 0x8006, aap_MicStatusResponse_fields, &out, true, false);
             if (!rc && changed && v.open)
             {
-                aap_Start start = {c->session, 0};
+                aap_Start start = { c->session, 0 };
                 rc = send_pb(r, id, 0x8001, aap_Start_fields, &start, true, false);
             }
             return rc;
         }
-        aap_MicResponse out = {true, c->session, true, 0};
+        aap_MicResponse out = { true, c->session, true, 0 };
         return send_pb(r, id, 0x8006, aap_MicResponse_fields, &out, true, false);
     }
     if (role == RTAA_MIC && r->c.microphone_status_first && message == 0x8002)
@@ -856,7 +884,8 @@ static int on_frame(void *ctx, const rtaa_frame *frame)
     {
         if (r->state == RTAA_VERSION && !f.channel && message == 2)
         {
-            if (n != 6 || p[0] || p[1] != 1 || p[2] || p[3] < 1 || p[3] > 7 || p[4] || p[5])
+            if (n != 6 || p[0] || p[1] != 1 || p[2] || p[3] < 1 || p[3] > RTAA_AAP_MAX_MINOR ||
+                p[4] || p[5])
                 return RTAA_EPROTO;
             r->protocol_minor = p[3];
             transition(r, RTAA_TLS, 0);
@@ -915,9 +944,9 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         config->heartbeat_ms >= config->session_timeout_ms ||
         rtaa_geometry_validate(&config->geometry) || !video_resolution(&config->geometry) ||
         (config->video_fps && config->video_fps != 30 && config->video_fps != 60) ||
-        (config->initial_video_focus && !config->sink.video_focus) || config->protocol_minor > 7 ||
-        config->navigation_interval_ms < 0 || !valid_name(config->name) ||
-        (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
+        (config->initial_video_focus && !config->sink.video_focus) ||
+        config->protocol_minor > RTAA_AAP_MAX_MINOR || config->navigation_interval_ms < 0 ||
+        !valid_name(config->name) || (!!config->sink.sensor_start != !!config->sink.sensor_stop) ||
         !valid_name(config->manufacturer) || !valid_name(config->model))
         return RTAA_EINVAL;
     if ((config->vehicle_model || config->vehicle_year || config->vehicle_id ||
@@ -985,7 +1014,7 @@ int rtaa_receiver_create(const rtaa_receiver_config *config, rtaa_receiver **out
         r->c.input_keycode_count = sizeof(input_keys) / sizeof(input_keys[0]);
         memcpy(r->c.input_keycodes, input_keys, sizeof(input_keys));
     }
-    r->control = (rtaa_assembly){0, 0, r->control_data, sizeof(r->control_data), 0, 0, false};
+    r->control = (rtaa_assembly){ 0, 0, r->control_data, sizeof(r->control_data), 0, 0, false };
     for (unsigned i = 0; i < RTAA_ROLE_COUNT; ++i)
     {
         channel *c = &r->channels[i];
@@ -1033,7 +1062,7 @@ int rtaa_receiver_start(rtaa_receiver *r)
     rtaa_parser_reset(&r->parser);
     r->last_rx = now(r);
     transition(r, RTAA_VERSION, 0);
-    uint8_t version[] = {0, 1, 0, r->c.protocol_minor ? (uint8_t)r->c.protocol_minor : 1};
+    uint8_t version[] = { 0, 1, 0, r->c.protocol_minor ? (uint8_t)r->c.protocol_minor : 1 };
     int rc = send_body(r, 0, 1, version, sizeof(version), false, false);
     return rc ? fail(r, rc) : RTAA_OK;
 }
@@ -1058,7 +1087,7 @@ int rtaa_receiver_poll(rtaa_receiver *r)
                         : t - r->ping_time >= r->c.heartbeat_ms;
     if (r->state == RTAA_CONNECTED && !r->ping_pending && ping_due)
     {
-        aap_Ping ping = {(int64_t)t};
+        aap_Ping ping = { (int64_t)t };
         r->ping_token = t;
         int rc = send_pb(r, 0, 11, aap_Ping_fields, &ping, true, true);
         if (rc)
@@ -1125,7 +1154,7 @@ int rtaa_receiver_touch(rtaa_receiver *r, uint8_t action, uint16_t id, uint16_t 
         return rc;
     if (!action)
         ++r->touch_count;
-    r->contacts[index] = (aap_TouchLocation){ox, oy, id};
+    r->contacts[index] = (aap_TouchLocation){ ox, oy, id };
     return touch_event(r, action, index, us);
 }
 int rtaa_receiver_touch_cancel(rtaa_receiver *r, uint64_t us)
@@ -1181,6 +1210,16 @@ int rtaa_receiver_key(rtaa_receiver *r, uint32_t key, bool pressed, uint64_t us)
 {
     return button_event(r, key, pressed ? BUTTON_DOWN : BUTTON_UP, us);
 }
+int rtaa_receiver_release_input(rtaa_receiver *r, uint64_t us)
+{
+    if (!r || r->state != RTAA_CONNECTED)
+        return RTAA_ESTATE;
+    int rc = r->touch_count ? rtaa_receiver_touch_cancel(r, us) : RTAA_OK;
+    for (unsigned index = 0; !rc && index < r->c.input_keycode_count; ++index)
+        if (r->pressed_keys & (UINT32_C(1) << index))
+            rc = rtaa_receiver_key(r, r->c.input_keycodes[index], false, us);
+    return rc;
+}
 int rtaa_receiver_key_repeat(rtaa_receiver *r, uint32_t key, uint64_t us)
 {
     return button_event(r, key, BUTTON_REPEAT, us);
@@ -1201,7 +1240,7 @@ int rtaa_receiver_rotary(rtaa_receiver *r, int32_t delta, uint64_t us)
     v.timestamp = us;
     v.has_relative = true;
     v.relative.events_count = 1;
-    v.relative.events[0] = (aap_RelativeInput){65536, delta};
+    v.relative.events[0] = (aap_RelativeInput){ 65536, delta };
     int rc =
         send_pb(r, r->c.channels[RTAA_INPUT].id, 0x8001, aap_InputEvent_fields, &v, true, false);
     return rc ? fail(r, rc) : RTAA_OK;
@@ -1238,16 +1277,16 @@ int rtaa_receiver_location(rtaa_receiver *r, const rtaa_location_fix *fix)
         return RTAA_EINVAL;
     aap_SensorEvent v = aap_SensorEvent_init_zero;
     v.location_count = 1;
-    v.location[0] = (aap_Location){.latitude = fix->latitude_e7,
-                                   .longitude = fix->longitude_e7,
-                                   .has_accuracy = fix->has_accuracy,
-                                   .accuracy = fix->accuracy_mm,
-                                   .has_altitude = fix->has_altitude,
-                                   .altitude = fix->altitude_cm,
-                                   .has_speed = fix->has_speed,
-                                   .speed = fix->speed_mm_s,
-                                   .has_bearing = fix->has_bearing,
-                                   .bearing = fix->bearing_microdegrees};
+    v.location[0] = (aap_Location){ .latitude = fix->latitude_e7,
+                                    .longitude = fix->longitude_e7,
+                                    .has_accuracy = fix->has_accuracy,
+                                    .accuracy = fix->accuracy_mm,
+                                    .has_altitude = fix->has_altitude,
+                                    .altitude = fix->altitude_cm,
+                                    .has_speed = fix->has_speed,
+                                    .speed = fix->speed_mm_s,
+                                    .has_bearing = fix->has_bearing,
+                                    .bearing = fix->bearing_microdegrees };
     return sensor_event(r, RTAA_SENSOR_LOCATION, &v);
 }
 int rtaa_receiver_speed(rtaa_receiver *r, int32_t speed_mm_s)
@@ -1280,7 +1319,7 @@ int rtaa_receiver_shutdown(rtaa_receiver *r)
 {
     if (!r || r->state != RTAA_CONNECTED)
         return RTAA_ESTATE;
-    aap_Shutdown v = {1};
+    aap_Shutdown v = { 1 };
     int rc = send_pb(r, 0, 15, aap_Shutdown_fields, &v, true, true);
     if (rc)
         return fail(r, rc);
@@ -1299,7 +1338,7 @@ int rtaa_receiver_call_available(rtaa_receiver *r, bool available)
 {
     if (!r || r->state != RTAA_CONNECTED)
         return RTAA_ESTATE;
-    aap_CallAvailability v = {true, available};
+    aap_CallAvailability v = { true, available };
     int rc = send_pb(r, 0, 24, aap_CallAvailability_fields, &v, true, true);
     return rc ? fail(r, rc) : RTAA_OK;
 }

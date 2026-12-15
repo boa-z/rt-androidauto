@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 menuconfig LPKG_USING_RT_ANDROIDAUTO
     bool "rt-androidauto portable Android Auto receiver (experimental)"
+    depends on KERNEL_RTTHREAD && LPKG_USING_MBEDTLS
     default n
     help
       C11 AOA/AAP receiver with nanopb and a TLS 1.2 mbedTLS backend.
@@ -10,19 +11,19 @@ menuconfig LPKG_USING_RT_ANDROIDAUTO
 if LPKG_USING_RT_ANDROIDAUTO
 config RTAA_MBEDTLS_INCLUDE
     string "mbedTLS 2.28 include directory (relative to SDK root or absolute)"
-    default "packages/third-party/mbedtls/mbedtls-2.28.9/include"
+    default "packages/third-party/mbedtls/mbedtls/include"
     help
       The platform must build and link mbedTLS 2.28 with SSL client,
       TLS 1.2, X509, SHA256, PK, RSA/ECDHE and an appropriate RNG.
-      The Luban-Lite stock mbedTLS 2.7 package is not yet validated.
+      Use the same configuration as the linked library. mbedTLS 2.7
+      is not supported.
 
 config RTAA_PORT_RTTHREAD
     bool "RT-Thread allocator and monotonic clock port"
-    default y if KERNEL_RTTHREAD
-    depends on KERNEL_RTTHREAD
+    default y
 
 config RTAA_PORT_LWIP_SOCKET
     bool "Connected TCP stream transport (lwIP poll and RT-Thread clock)"
-    depends on RTAA_PORT_RTTHREAD && RT_USING_LWIP212
+    depends on RTAA_PORT_RTTHREAD && RT_USING_LWIP212 && RT_LWIP_TCP
     default y
 endif

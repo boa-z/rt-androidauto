@@ -17,20 +17,37 @@
 #endif
 
 #define QUEUE_SIZE (RTAA_FRAME_MAX * 2u)
+bool rtaa_tls_expired(const rtaa_tls_diagnostics *info)
+{
+    return info && info->verify_flags != UINT32_MAX &&
+           (info->verify_flags & MBEDTLS_X509_BADCERT_EXPIRED);
+}
+bool rtaa_tls_not_yet_valid(const rtaa_tls_diagnostics *info)
+{
+    return info && info->verify_flags != UINT32_MAX &&
+           (info->verify_flags & MBEDTLS_X509_BADCERT_FUTURE);
+}
+void rtaa_secure_clear(void *data, size_t size)
+{
+    if (data && size)
+        mbedtls_platform_zeroize(data, size);
+}
 static const uint8_t gal_root_sha256[32] = {
     0x49, 0xe5, 0x2e, 0xfc, 0x13, 0xad, 0x2e, 0xd0, 0x9f, 0x20, 0x4c, 0x3b, 0x10, 0x69, 0x8b, 0xd8,
-    0x4b, 0xb7, 0x10, 0x5f, 0x51, 0x05, 0x58, 0xaa, 0x14, 0xb8, 0x11, 0x9a, 0x5c, 0x4a, 0xd1, 0x7f};
+    0x4b, 0xb7, 0x10, 0x5f, 0x51, 0x05, 0x58, 0xaa, 0x14, 0xb8, 0x11, 0x9a, 0x5c, 0x4a, 0xd1, 0x7f
+};
 static const int android_auto_ciphersuites[] = {
-#if defined(MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED) && defined(MBEDTLS_AES_C) &&                   \
+#if defined(MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED) && defined(MBEDTLS_AES_C) && \
     defined(MBEDTLS_GCM_C)
     MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
 #endif
-#if defined(MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED) && defined(MBEDTLS_AES_C) &&                 \
+#if defined(MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED) && defined(MBEDTLS_AES_C) && \
     defined(MBEDTLS_GCM_C)
     MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
     MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
 #endif
-    0};
+    0
+};
 struct rtaa_tls
 {
     rtaa_tls_config config;

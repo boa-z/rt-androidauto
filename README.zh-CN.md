@@ -13,7 +13,9 @@ cmake -S examples/installed -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/prefix"
 cmake --build build/consumer
 ```
 
-[独立应用示例](examples/installed) 只使用公开头文件。Make 工程可把 `prefix/lib/pkgconfig` 加入 `PKG_CONFIG_PATH`，使用 `pkg-config --cflags --libs rtandroidauto` 获取参数。源码集成可在 `add_subdirectory` 后链接 `rtandroidauto::core`。作为子工程时测试和安装默认关闭。双协议部署先把 rtcarplay 安装到同一前缀，再把 `-DRTAA_MBEDTLS_SOURCE=...` 换成 `-DRTAA_CARPLAY_TLS=ON`，共享 TLS 实现。未指定这两个选项时使用系统 Mbed TLS 2.28。
+[独立应用示例](examples/installed) 只使用公开头文件。链接 `rtandroidauto::core` 或执行 `PKG_CONFIG_PATH=$PWD/prefix/lib/pkgconfig pkg-config --cflags --libs rtandroidauto`。Linux 默认静态，`-DRTAA_SHARED=ON` 构建动态库。不指定 `RTAA_MBEDTLS_SOURCE` 时使用系统 mbedTLS 2.28。上层工程可传 `RTAA_MBEDTLS_TARGET` 并关闭 `RTAA_INSTALL`；如需安装静态包，则开启安装并提供 `RTAA_MBEDTLS_PACKAGE` 和 `RTAA_MBEDTLS_PC_LIBS`。作为子工程时测试和安装默认关闭。
+
+见[格式与 Doxygen 检查](docs/code-formatting.md)。`rtaa_version_string()` 和 `rtaa_build_git_sha()` 返回静态字符串。源码归档构建时提供 `RTAA_SOURCE_REVISION`，否则返回 `unknown`。SDK、AAP、产品 IPC 分别版本化。0.x 不承诺跨版本 API/ABI 兼容，请重新编译消费者。
 
 当前交付是可独立构建、经过 Host 测试的首版 SDK，包含 C11 的 AOA 控制请求、AAP 流解析和按通道分片重组、mbedTLS TLS 1.2 后端、nanopb 服务发现、基础 H.264/PCM/麦克风会话、输入和基础传感器。协议核心不依赖 RT-Thread、D213、MPP、CherryUSB、LVGL 或 rt-carplay。可选 RT-Thread Port 提供分配器和单调时钟。
 
@@ -43,8 +45,7 @@ nanopb 运行库和生成的消息源码已随 SDK 提供。重新生成和核�
 
 有线协议扩展进展：已新增导航焦点、语音/电池通知、通话可用状态发送、
 通道关闭与重开、发送分片、可配置按键/旋钮及传感器调度回调。详见
-[扩展实现与待办](docs/wired-extensions.md)。默认仍采用 AAP 1.1；可配置
-版本上限不代表完整实现对应版本。无线和真实手机验证仍未完成。
+[扩展实现与待办](docs/wired-extensions.md)。默认请求 AAP 1.1，可接受 1.1 至 1.7 的 MATCH 响应。协商成功不代表完整实现该版本。
 
 媒体信息扩展：可选动态通道已支持播放状态及曲目标题、歌手、专辑文本，
 保留可选字段并在通道关闭时清理应用缓存；封面图、媒体浏览及仪表交互尚未实现。

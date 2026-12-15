@@ -27,7 +27,7 @@ static int failed(rtaa_linux_socket *socket, const char *operation, int error, s
 static int transfer(rtaa_linux_socket *socket, uint8_t *input, const uint8_t *output, size_t size,
                     uint32_t timeout)
 {
-    struct pollfd poll_fd = {socket->fd, input ? POLLIN : POLLOUT, 0};
+    struct pollfd poll_fd = { socket->fd, input ? POLLIN : POLLOUT, 0 };
     if (socket->fd < 0)
         return failed(socket, "closed", EBADF, 0);
     if (!size)
@@ -97,8 +97,8 @@ int rtaa_linux_socket_adopt(rtaa_linux_socket *socket, int fd, rtaa_transport *t
         getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &length) || type != SOCK_STREAM ||
         getpeername(fd, (struct sockaddr *)&peer, &peer_length))
         return RTAA_EINVAL;
-    *socket = (rtaa_linux_socket){.fd = fd};
+    *socket = (rtaa_linux_socket){ .fd = fd };
     *transport =
-        (rtaa_transport){socket, read_socket, write_socket, now_ms, cancel_socket, close_socket};
+        (rtaa_transport){ socket, read_socket, write_socket, now_ms, cancel_socket, close_socket };
     return RTAA_OK;
 }

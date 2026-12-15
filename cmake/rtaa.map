@@ -1,0 +1,8 @@
+{
+    global:
+        rtaa_aoa_*; rtaa_assembly_*; rtaa_connection_*; rtaa_frame_encode;
+        rtaa_geometry_validate; rtaa_linux_socket_adopt; rtaa_parser_*;
+        rtaa_receiver_*; rtaa_secure_clear; rtaa_tls_*; rtaa_touch_map;
+        rtaa_wireless_*; rtaa_write_all; rtaa_version_string; rtaa_build_git_sha;
+    local: *;
+};

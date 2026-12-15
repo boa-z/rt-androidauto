@@ -1,0 +1,26 @@
+name: Bug report / 缺陷报告
+description: Report a reproducible SDK problem / 报告可复现的 SDK 问题
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities follow [SECURITY.md](https://github.com/boa-z/rt-androidauto/blob/main/SECURITY.md). Redact logs before posting.
+        漏洞请按安全指南私下报告。发布前请对日志脱敏。
+  - type: input
+    attributes:
+      label: SDK tag or commit / SDK 标签或提交号
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Platform, toolchain, Android and transport / 平台、工具链、Android 版本和连接方式
+  - type: textarea
+    attributes:
+      label: Minimal reproduction / 最小复现步骤
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected and actual results / 预期与实际结果
+    validations:
+      required: true

@@ -7,7 +7,7 @@ bool rtaa_aoa_accessory(uint16_t vid, uint16_t pid)
     /* 2d02/03 are audio-only and have no accessory bulk interface. */
     return vid == 0x18d1 && (pid == 0x2d00 || pid == 0x2d01 || pid == 0x2d04 || pid == 0x2d05);
 }
-int rtaa_aoa_begin(rtaa_aoa *a, const rtaa_usb_control *usb, const char *const strings[6],
+int rtaa_aoa_begin(rtaa_aoa *a, const rtaa_usb_control *usb, const char * const strings[6],
                    uint64_t now)
 {
     if (!a || !usb || !usb->control || !strings)
@@ -27,7 +27,7 @@ int rtaa_aoa_begin(rtaa_aoa *a, const rtaa_usb_control *usb, const char *const s
     }
     a->usb = *usb;
     a->state = RTAA_AOA_FAILED;
-    uint8_t version[2] = {0};
+    uint8_t version[2] = { 0 };
     int rc = usb->control(usb->ctx, 0xc0, 51, 0, 0, version, 2, 1000);
     if (rc != 2)
         return rc < 0 ? rc : RTAA_EPROTO;
@@ -145,7 +145,7 @@ void rtaa_aoa_detach(rtaa_aoa *a)
         return;
     if (a->usb.cancel)
         a->usb.cancel(a->usb.ctx);
-    a->usb = (rtaa_usb_control){0};
+    a->usb = (rtaa_usb_control){ 0 };
     a->interface_number = a->endpoint_in = a->endpoint_out = 0;
     a->state = RTAA_AOA_DETACHED;
 }

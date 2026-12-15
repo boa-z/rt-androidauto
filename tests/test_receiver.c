@@ -329,7 +329,7 @@ static int inject(rtaa_receiver *r, uint8_t id, uint8_t flags, const uint8_t *p,
 {
     uint8_t wire[RTAA_FRAME_MAX + 8];
     size_t size;
-    rtaa_frame frame = {id, flags | RTAA_FIRST | RTAA_LAST, 0, p, n};
+    rtaa_frame frame = { id, flags | RTAA_FIRST | RTAA_LAST, 0, p, n };
     assert(!rtaa_frame_encode(&frame, wire, sizeof(wire), &size));
     /* Feed byte-by-byte through the production stream parser. */
     for (size_t i = 0; i < size; ++i)
@@ -380,28 +380,28 @@ static rtaa_receiver_config configuration(fixture *f)
     memset(f, 0, sizeof(*f));
     peer_init(&f->server);
     rtaa_parser_reset(&f->parser);
-    rtaa_receiver_config c = {0};
-    c.memory = (rtaa_allocator){NULL, allocate, release};
+    rtaa_receiver_config c = { 0 };
+    c.memory = (rtaa_allocator){ NULL, allocate, release };
     c.tls = tls_config(&f->server);
     c.transport =
-        (rtaa_transport){f, NULL, write_transport, milliseconds, cancel_transport, close_transport};
-    c.sink = (rtaa_sink){.ctx = f,
-                         .tls_diagnostics = record_tls,
-                         .start = start_sink,
-                         .data = data_sink,
-                         .stop = stop_sink,
-                         .audio_focus = audio_focus,
-                         .video_focus = video_focus,
-                         .microphone = mic_sink,
-                         .navigation_focus = navigation_focus,
-                         .voice_session = voice_session,
-                         .battery_status = battery_status};
+        (rtaa_transport){ f, NULL, write_transport, milliseconds, cancel_transport, close_transport };
+    c.sink = (rtaa_sink){ .ctx = f,
+                          .tls_diagnostics = record_tls,
+                          .start = start_sink,
+                          .data = data_sink,
+                          .stop = stop_sink,
+                          .audio_focus = audio_focus,
+                          .video_focus = video_focus,
+                          .microphone = mic_sink,
+                          .navigation_focus = navigation_focus,
+                          .voice_session = voice_session,
+                          .battery_status = battery_status };
     f->navigation_owner = 2;
-    c.geometry = (rtaa_geometry){1280, 720, 512, 120, 0, 0, 768, 600};
+    c.geometry = (rtaa_geometry){ 1280, 720, 512, 120, 0, 0, 768, 600 };
     /* Deliberately use noncanonical, noncontiguous IDs, including >127. */
-    const uint8_t ids[] = {197, 9, 71, 111, 23, 87, 201};
+    const uint8_t ids[] = { 197, 9, 71, 111, 23, 87, 201 };
     for (unsigned i = 0; i < sizeof(ids); ++i)
-        c.channels[i] = (rtaa_channel_config){ids[i], 32768};
+        c.channels[i] = (rtaa_channel_config){ ids[i], 32768 };
     c.name = "rt-androidauto test";
     c.manufacturer = "test";
     c.model = "host";
@@ -425,7 +425,7 @@ static void exchange_discovery(fixture *f, rtaa_receiver *r, uint8_t minor)
         assert(!rtaa_receiver_start(r));
     drain(f);
     assert(f->message == 1);
-    uint8_t version[] = {0, 2, 0, 1, 0, minor, 0, 0};
+    uint8_t version[] = { 0, 2, 0, 1, 0, minor, 0, 0 };
     assert(!inject(r, 0, 0, version, sizeof(version)));
     for (unsigned i = 0; i < 40 && rtaa_receiver_state(r) != RTAA_DISCOVERY; ++i)
     {
@@ -433,7 +433,7 @@ static void exchange_discovery(fixture *f, rtaa_receiver *r, uint8_t minor)
         peer_step(&f->server);
         if (f->server.output_size)
         {
-            uint8_t data[8192] = {0, 3};
+            uint8_t data[8192] = { 0, 3 };
             size_t n = f->server.output_size;
             assert(n < sizeof(data) - 2);
             memcpy(data + 2, f->server.output, n);
@@ -445,7 +445,8 @@ static void exchange_discovery(fixture *f, rtaa_receiver *r, uint8_t minor)
     assert(f->tls_reports == previous_reports + 1 && f->tls_complete);
     drain(f);
     assert(f->message == 4);
-    assert(!send_message(f, r, 0, 5, NULL, 0));
+    const uint8_t extension[] = { 0xfa, 0x07, 0x02, 0x55, 0xaa };
+    assert(!send_message(f, r, 0, 5, extension, sizeof(extension)));
     drain(f);
     assert(f->message == 6);
 }
@@ -476,13 +477,13 @@ static void connect(fixture *f, rtaa_receiver *r)
 {
     connect_version(f, r, 1);
 }
-static void test_main_display(fixture *session, bool playback, bool compat)
+static void test_main_display(fixture *session, bool playback, bool metadata, bool microphone)
 {
     rtaa_receiver_config config = configuration(session);
     config.protocol_minor = 7;
     config.video_fps = 30;
     config.input_touch_only = true;
-    config.geometry = (rtaa_geometry){800, 480, 0, 0, 0, 0, 800, 480};
+    config.geometry = (rtaa_geometry){ 800, 480, 0, 0, 0, 0, 800, 480 };
     config.name = "Linux Projection";
     config.manufacturer = "Luban";
     config.model = "Linux video receiver";
@@ -492,38 +493,48 @@ static void test_main_display(fixture *session, bool playback, bool compat)
     config.sink.phone_status = phone_status;
     config.sink.phone_reset = phone_reset;
     memset(config.channels, 0, sizeof(config.channels));
-    config.channels[RTAA_VIDEO] = (rtaa_channel_config){1, 512 * 1024};
+    config.channels[RTAA_VIDEO] = (rtaa_channel_config){ 1, 512 * 1024 };
     if (playback)
         for (unsigned role = RTAA_MEDIA; role <= RTAA_SPEECH; ++role)
-            config.channels[role] = (rtaa_channel_config){(uint8_t)(4 + role), 32768};
-    config.channels[RTAA_INPUT] = (rtaa_channel_config){4, 1024};
-    config.channels[RTAA_SENSOR] = (rtaa_channel_config){9, 1024};
-    config.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){2, 8192};
-    config.channels[RTAA_PHONE] = (rtaa_channel_config){3, 8192};
+            config.channels[role] = (rtaa_channel_config){ (uint8_t)(4 + role), 32768 };
+    config.channels[RTAA_INPUT] = (rtaa_channel_config){ 4, 1024 };
+    config.channels[RTAA_SENSOR] = (rtaa_channel_config){ 9, 1024 };
+    config.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){ 2, 8192 };
+    config.channels[RTAA_PHONE] = (rtaa_channel_config){ 3, 8192 };
     rtaa_receiver *receiver;
-    if (compat)
+    if (metadata)
     {
         config.vehicle_model = "Development board";
         assert(rtaa_receiver_create(&config, &receiver) == RTAA_EINVAL);
         config.vehicle_year = "2026";
         config.vehicle_id = "Luban-Lab-01";
         config.software_build = "dev";
-        config.channels[RTAA_MIC] = (rtaa_channel_config){8, 1024};
     }
+    if (microphone)
+        config.channels[RTAA_MIC] = (rtaa_channel_config){ 8, 1024 };
     assert(!rtaa_receiver_create(&config, &receiver));
     exchange_discovery(session, receiver, 7);
     const char *path = playback ? "tests/data/discovery-285.hex" : "tests/data/discovery-main.hex";
-    FILE *golden = fopen(compat ? "tests/data/discovery-compat.hex" : path, "r");
+    if (metadata)
+        path = microphone ? "tests/data/discovery-compat.hex" : "tests/data/discovery-identity.hex";
+    else if (microphone)
+        path = "tests/data/discovery-mic.hex";
+    FILE *golden = fopen(path, "r");
     assert(golden);
     unsigned byte;
     for (size_t index = 0; index < session->body_size; ++index)
         assert(fscanf(golden, "%2x", &byte) == 1 && session->body[index] == byte);
     assert(fscanf(golden, "%2x", &byte) == EOF);
     fclose(golden);
-    const uint8_t open[] = {8, 0, 16, 4};
+    const uint8_t open[] = { 8, 0, 16, 4 };
     assert(!send_message_flags(session, receiver, 4, 7, open, sizeof(open), RTAA_CONTROL));
     drain(session);
     assert(session->channel == 4 && session->message == 8);
+    rtaa_snapshot snapshot;
+    assert(!rtaa_receiver_snapshot(receiver, &snapshot));
+    assert(snapshot.state == RTAA_CONNECTED && snapshot.protocol_minor == 7);
+    assert(snapshot.open_roles == (1u << RTAA_INPUT) && !snapshot.streaming_roles);
+    assert(!!(snapshot.configured_roles & (1u << RTAA_MIC)) == microphone);
     assert(!send_message(session, receiver, 4, 0x8002, NULL, 0));
     drain(session);
     assert(session->message == 0x8003 && session->body_size == 2 && session->body[1] == 0);
@@ -532,9 +543,9 @@ static void test_main_display(fixture *session, bool playback, bool compat)
 }
 static void test_display_profiles(fixture *f)
 {
-    const uint16_t widths[] = {800, 1280, 1920};
-    const uint16_t heights[] = {480, 720, 1080};
-    const uint8_t rates[] = {30, 0, 60};
+    const uint16_t widths[] = { 800, 1280, 1920 };
+    const uint16_t heights[] = { 480, 720, 1080 };
+    const uint8_t rates[] = { 30, 0, 60 };
     for (unsigned index = 0; index < 3; ++index)
     {
         rtaa_receiver_config config = configuration(f);
@@ -565,7 +576,7 @@ static void test_display_profiles(fixture *f)
 }
 static void open_channel(fixture *f, rtaa_receiver *r, uint8_t id)
 {
-    aap_ChannelOpen v = {-1, id};
+    aap_ChannelOpen v = { -1, id };
     assert(!send_proto(f, r, id, 7, aap_ChannelOpen_fields, &v));
     drain(f);
     assert(f->message == 8 && f->channel == id);
@@ -615,8 +626,8 @@ static int connector_open(void *ctx, uint32_t remaining, rtaa_transport *out)
     rtaa_parser_reset(&f->f->parser);
     f->f->writes_size = 0;
     f->f->transport_closed = false;
-    *out = (rtaa_transport){f->f,           NULL, write_transport, milliseconds, cancel_transport,
-                            close_transport};
+    *out = (rtaa_transport){ f->f, NULL, write_transport, milliseconds, cancel_transport,
+                             close_transport };
     return RTAA_OK;
 }
 static void connector_abandon(void *ctx)
@@ -627,11 +638,11 @@ static rtaa_connection_config connection_config(connector_fixture *f, fixture *s
 {
     memset(f, 0, sizeof(*f));
     f->f = session;
-    rtaa_connection_config c = {0};
+    rtaa_connection_config c = { 0 };
     c.receiver = configuration(session);
-    c.receiver.memory = (rtaa_allocator){f, connection_allocate, connection_release};
+    c.receiver.memory = (rtaa_allocator){ f, connection_allocate, connection_release };
     c.receiver.tls.memory = c.receiver.memory;
-    c.connector = (rtaa_connector){f, connector_open, connector_abandon, connector_clock};
+    c.connector = (rtaa_connector){ f, connector_open, connector_abandon, connector_clock };
     c.max_attempts = 3;
     c.open_timeout_ms = 100;
     c.retry_delay_ms = 10;
@@ -690,7 +701,7 @@ static void test_connection(fixture *session)
     /* Explicit restart resets the bounded cycle. Peer shutdown does not retry. */
     assert(!rtaa_connection_start(c) && !rtaa_connection_poll(c));
     connect(session, rtaa_connection_receiver(c));
-    aap_Shutdown shutdown = {1};
+    aap_Shutdown shutdown = { 1 };
     assert(
         !send_proto(session, rtaa_connection_receiver(c), 0, 15, aap_Shutdown_fields, &shutdown));
     drain(session);
@@ -727,7 +738,7 @@ static void test_connection(fixture *session)
     peer_free(&session->server);
 
     /* Failed/invalid opens and over-deadline success retire exactly one owner. */
-    const int terminal[] = {RTAA_ESECURITY, RTAA_EPROTO, RTAA_EINVAL, RTAA_ECANCEL, 2};
+    const int terminal[] = { RTAA_ESECURITY, RTAA_EPROTO, RTAA_EINVAL, RTAA_ECANCEL, 2 };
     for (unsigned i = 0; i < sizeof(terminal) / sizeof(terminal[0]); ++i)
     {
         config = connection_config(&f, session);
@@ -776,7 +787,7 @@ static void test_connection(fixture *session)
     assert(!rtaa_connection_create(&config, &c) && !rtaa_connection_start(c));
     assert(!rtaa_connection_poll(c));
     /* Production frame parser failure through the connection API is terminal. */
-    const uint8_t bad[] = {0, 0x80, 0, 0};
+    const uint8_t bad[] = { 0, 0x80, 0, 0 };
     assert(rtaa_connection_feed(c, bad, sizeof(bad)) == RTAA_EPROTO);
     expect_status(c, RTAA_CONNECTION_EXHAUSTED, 1, RTAA_EPROTO);
     assert(session->closed == 1 && f.live == 1);
@@ -792,7 +803,7 @@ static void test_control_extensions(fixture *f)
     assert(!rtaa_receiver_create(&c, &r));
     assert(!rtaa_receiver_protocol_minor(r));
     connect_version(f, r, 4);
-    aap_NavigationFocus focus = {true, 2};
+    aap_NavigationFocus focus = { true, 2 };
     assert(!send_proto(f, r, 0, 13, aap_NavigationFocus_fields, &focus));
     drain(f);
     pb_istream_t in = pb_istream_from_buffer(f->body, f->body_size);
@@ -805,13 +816,13 @@ static void test_control_extensions(fixture *f)
     assert(pb_decode(&in, aap_NavigationFocus_fields, &focus) && focus.type == 1);
     assert(f->navigation_requests == 2);
     /* Independent literal wire fixtures, including an unknown optional field. */
-    const uint8_t voice[] = {0x08, 1, 0x78, 9};
+    const uint8_t voice[] = { 0x08, 1, 0x78, 9 };
     assert(!send_message(f, r, 0, 17, voice, sizeof(voice)));
     assert(f->voice_active && f->voice_changes == 1 && !f->writes_size);
-    const uint8_t stop_voice[] = {0x08, 2};
+    const uint8_t stop_voice[] = { 0x08, 2 };
     assert(!send_message(f, r, 0, 17, stop_voice, sizeof(stop_voice)));
     assert(!f->voice_active && f->voice_changes == 2 && !f->writes_size);
-    const uint8_t battery[] = {0x08, 0, 0x10, 60, 0x18, 1};
+    const uint8_t battery[] = { 0x08, 0, 0x10, 60, 0x18, 1 };
     assert(!send_message(f, r, 0, 23, battery, sizeof(battery)));
     assert(f->batteries == 1 && f->battery.has_level && f->battery.level == 0 &&
            f->battery.has_time_remaining && f->battery.time_remaining_s == 60 &&
@@ -822,7 +833,7 @@ static void test_control_extensions(fixture *f)
     drain(f);
     assert(f->message == 24 && f->body_size == 2 && f->body[0] == 8 && !f->body[1]);
     /* Two complete TLS records in one AAP fragment still form one message. */
-    const uint8_t ping[] = {0, 11, 8, 42};
+    const uint8_t ping[] = { 0, 11, 8, 42 };
     assert(mbedtls_ssl_write(&f->server.ssl, ping, 1) == 1);
     assert(mbedtls_ssl_write(&f->server.ssl, ping + 1, sizeof(ping) - 1) == 3);
     assert(!inject(r, 0, RTAA_ENCRYPTED | RTAA_CONTROL, f->server.output, f->server.output_size));
@@ -848,7 +859,7 @@ static void test_control_extensions(fixture *f)
     assert(!rtaa_receiver_key(r, 4, true, 4)); /* old pressed state was cleared */
     drain(f);
     open_channel(f, r, 201);
-    aap_SensorStart sensor = {10, 100};
+    aap_SensorStart sensor = { 10, 100 };
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
     drain(f);
     assert(!rtaa_receiver_night(r, true));
@@ -857,8 +868,8 @@ static void test_control_extensions(fixture *f)
     open_channel(f, r, 201);
     assert(rtaa_receiver_night(r, true) == RTAA_ESTATE); /* must resubscribe */
     open_channel(f, r, 197);
-    aap_SetupRequest setup = {3};
-    aap_Start start = {42, 0};
+    aap_SetupRequest setup = { 3 };
+    aap_Start start = { 42, 0 };
     assert(!send_proto(f, r, 197, 0x8000, aap_SetupRequest_fields, &setup));
     drain(f);
     assert(!send_proto(f, r, 197, 0x8001, aap_Start_fields, &start));
@@ -879,12 +890,12 @@ static void test_control_extensions(fixture *f)
     assert(!rtaa_receiver_call_available(r, true)); /* explicit application opt-in */
     drain(f);
     assert(f->message == 24 && f->body_size == 2 && f->body[1] == 1);
-    aap_FocusRequest audio = {true, 1};
+    aap_FocusRequest audio = { true, 1 };
     assert(!send_proto(f, r, 0, 18, aap_FocusRequest_fields, &audio));
     drain(f);
     assert(f->message == 19 && f->body_size == 2 && f->body[0] == 8 &&
            f->body[1] == RTAA_AUDIO_FOCUS_LOSS);
-    focus = (aap_NavigationFocus){true, 2};
+    focus = (aap_NavigationFocus){ true, 2 };
     assert(!send_proto(f, r, 0, 13, aap_NavigationFocus_fields, &focus));
     drain(f);
     in = pb_istream_from_buffer(f->body, f->body_size);
@@ -904,9 +915,7 @@ static void test_control_extensions(fixture *f)
         uint8_t request, major, minor;
         uint16_t status;
         bool accept;
-    } cases[] = {{1, 1, 7, 0, true},       {7, 1, 7, 0, true},  {7, 1, 1, 0, true},
-                 {7, 2, 1, 0, false},      {7, 1, 0, 0, false}, {7, 1, 8, 0, false},
-                 {7, 1, 7, 0xffff, false}, {7, 1, 7, 1, false}};
+    } cases[] = { { 1, 1, 7, 0, true }, { 7, 1, 7, 0, true }, { 7, 1, 1, 0, true }, { 7, 2, 1, 0, false }, { 7, 1, 0, 0, false }, { 7, 1, 8, 0, false }, { 7, 1, 7, 0xffff, false }, { 7, 1, 7, 1, false } };
     for (size_t index = 0; index < sizeof(cases) / sizeof(cases[0]); ++index)
     {
         c = configuration(f);
@@ -917,14 +926,14 @@ static void test_control_extensions(fixture *f)
         assert(f->write_timeout == 2000);
         drain(f);
         assert(f->message == 1 && f->body_size == 4 && f->body[3] == c.protocol_minor);
-        uint8_t response[] = {0,
-                              2,
-                              0,
-                              cases[index].major,
-                              0,
-                              cases[index].minor,
-                              cases[index].status >> 8,
-                              (uint8_t)cases[index].status};
+        uint8_t response[] = { 0,
+                               2,
+                               0,
+                               cases[index].major,
+                               0,
+                               cases[index].minor,
+                               cases[index].status >> 8,
+                               (uint8_t)cases[index].status };
         int result = inject(r, 0, 0, response, sizeof(response));
         assert(result == (cases[index].accept ? RTAA_OK : RTAA_EPROTO));
         if (cases[index].accept)
@@ -960,7 +969,7 @@ static void test_usb_startup(fixture *session, bool release_focus, bool phone_op
     if (release_focus)
     {
         session->time = 150;
-        const uint8_t release_request[] = {8, 4};
+        const uint8_t release_request[] = { 8, 4 };
         assert(!send_message(session, receiver, 0, 18, release_request, sizeof(release_request)));
         drain(session);
         assert(session->message == 19 && session->body_size == 2 && session->body[1] == 3);
@@ -970,7 +979,7 @@ static void test_usb_startup(fixture *session, bool release_focus, bool phone_op
     assert(!session->writes_size && session->read_timeout == 20);
     if (phone_opens)
     {
-        const uint8_t ping[] = {8, 42};
+        const uint8_t ping[] = { 8, 42 };
         assert(!send_message(session, receiver, 0, 11, ping, sizeof(ping)));
         drain(session);
         assert(session->message == 12 && session->body[1] == 42);
@@ -1017,7 +1026,7 @@ static void test_heartbeat_deadline(fixture *session)
     assert(session->channel == 0 && session->message == 11);
     assert(rtaa_receiver_state(receiver) == RTAA_CONNECTED);
     session->write_delay = 600;
-    const uint8_t ping[] = {8, 42};
+    const uint8_t ping[] = { 8, 42 };
     assert(send_message(session, receiver, 0, 11, ping, sizeof(ping)) == RTAA_ETIMEOUT);
     assert(session->write_timeout == 400 && session->closed == 1);
     rtaa_receiver_destroy(receiver);
@@ -1032,12 +1041,12 @@ static void test_extension_rejection(fixture *f)
         int rc;
         if (i == 0)
         {
-            const uint8_t bad[] = {8, 0};
+            const uint8_t bad[] = { 8, 0 };
             rc = send_message(f, r, 0, 17, bad, sizeof(bad));
         }
         else if (i == 1)
         {
-            const uint8_t bad[] = {8, 101};
+            const uint8_t bad[] = { 8, 101 };
             rc = send_message(f, r, 0, 23, bad, sizeof(bad));
         }
         else if (i == 2)
@@ -1047,7 +1056,7 @@ static void test_extension_rejection(fixture *f)
         }
         else
         {
-            const uint8_t ping[] = {0, 11, 8, 42};
+            const uint8_t ping[] = { 0, 11, 8, 42 };
             assert(mbedtls_ssl_write(&f->server.ssl, ping, sizeof(ping)) == 4);
             assert(mbedtls_ssl_write(&f->server.ssl, ping, sizeof(ping)) == 4);
             /* Truncated second record must not become another channel's data. */
@@ -1073,8 +1082,8 @@ static void test_status_first_microphone(fixture *f)
     assert(!rtaa_receiver_create(&config, &receiver));
     connect(f, receiver);
     open_channel(f, receiver, 23);
-    const uint8_t open[] = {8, 1}, close[] = {8, 0}, pcm[] = {1, 2};
-    const uint8_t request_ec[] = {8, 1, 24, 1};
+    const uint8_t open[] = { 8, 1 }, close[] = { 8, 0 }, pcm[] = { 1, 2 };
+    const uint8_t request_ec[] = { 8, 1, 24, 1 };
     assert(!send_message(f, receiver, 23, 0x8005, request_ec, sizeof(request_ec)));
     drain(f);
     assert(f->channel == 23 && f->message == 0x8006 && f->body_size == 2 && f->body[0] == 8 &&
@@ -1087,7 +1096,7 @@ static void test_status_first_microphone(fixture *f)
         size_t first = 4 + ((unsigned)f->writes[2] << 8) + f->writes[3];
         assert(first < f->writes_size);
         assert(!rtaa_parser_feed(&f->parser, f->writes, first, from_receiver, f));
-        const uint8_t response[] = {8, 0, 16, session}, start[] = {8, session, 16, 0};
+        const uint8_t response[] = { 8, 0, 16, session }, start[] = { 8, session, 16, 0 };
         assert(f->channel == 23 && f->message == 0x8006 && f->body_size == sizeof(response) &&
                !memcmp(f->body, response, sizeof(response)));
         assert(!rtaa_parser_feed(&f->parser, f->writes + first, f->writes_size - first,
@@ -1123,14 +1132,14 @@ static void test_fragmented_microphone(fixture *f)
     rtaa_receiver *r = create(f);
     connect(f, r);
     open_channel(f, r, 23);
-    aap_MicOpen mic = {true, true, true, false, true, false, true, 8};
+    aap_MicOpen mic = { true, true, true, false, true, false, true, 8 };
     assert(!send_proto(f, r, 23, 0x8005, aap_MicOpen_fields, &mic));
     drain(f);
     uint8_t *pcm = malloc(65520);
     assert(pcm);
     for (size_t i = 0; i < 65520; ++i)
         pcm[i] = (uint8_t)(i * 31u);
-    const size_t sizes[] = {16374, 16376, 32758, 32760, 65518};
+    const size_t sizes[] = { 16374, 16376, 32758, 32760, 65518 };
     for (unsigned i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i)
     {
         unsigned before = f->fragments;
@@ -1212,10 +1221,12 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(rtaa_receiver_key(r, 65536, true, 11) == RTAA_EINVAL && !f->writes_size);
     assert(!rtaa_receiver_key(r, 22, true, 12)); /* previously missing DPAD_RIGHT */
     drain(f);
-    assert(!rtaa_receiver_key(r, 22, false, 13));
+    assert(!rtaa_receiver_release_input(r, 13));
     drain(f);
+    assert(rtaa_receiver_key(r, 22, false, 14) == RTAA_ESTATE);
+    assert(!rtaa_receiver_release_input(r, 15) && !f->writes_size);
     open_channel(f, r, 201);
-    aap_SensorStart sensor = {13, INT64_C(10000000000)};
+    aap_SensorStart sensor = { 13, INT64_C(10000000000) };
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
     drain(f);
     assert(f->sensor_starts == 1 && f->sensor_type == 13 &&
@@ -1224,11 +1235,11 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
     drain(f);
     assert(f->sensor_starts == 2 && !f->sensor_interval);
-    rtaa_location_fix fix = {.latitude_e7 = -350000000,
-                             .longitude_e7 = 1200000000,
-                             .has_altitude = true,
-                             .altitude_cm = -12,
-                             .has_bearing = true};
+    rtaa_location_fix fix = { .latitude_e7 = -350000000,
+                              .longitude_e7 = 1200000000,
+                              .has_altitude = true,
+                              .altitude_cm = -12,
+                              .has_bearing = true };
     assert(rtaa_receiver_location(r, &fix) == RTAA_ESTATE && !f->writes_size);
     sensor.type = 1;
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
@@ -1368,7 +1379,7 @@ static void test_touch_only(fixture *f)
 static rtaa_receiver *create_media_info(fixture *f)
 {
     rtaa_receiver_config c = configuration(f);
-    c.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){155, 32768};
+    c.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){ 155, 32768 };
     rtaa_receiver *r = NULL;
     assert(rtaa_receiver_create(&c, &r) == RTAA_EINVAL);
     c.sink.media_status = media_status;
@@ -1386,9 +1397,9 @@ static void test_media_info(fixture *f)
     open_channel(f, r, 155);
     /* Independently documented captured status: playing, YouTube Music, 80s,
      * explicitly false shuffle/repeat/repeat-one. */
-    const uint8_t captured[] = {0x08, 2,    0x12, 13,   'Y', 'o',  'u', 'T', 'u',
-                                'b',  'e',  ' ',  'M',  'u', 's',  'i', 'c', 0x18,
-                                80,   0x20, 0,    0x28, 0,   0x30, 0};
+    const uint8_t captured[] = { 0x08, 2, 0x12, 13, 'Y', 'o', 'u', 'T', 'u',
+                                 'b', 'e', ' ', 'M', 'u', 's', 'i', 'c', 0x18,
+                                 80, 0x20, 0, 0x28, 0, 0x30, 0 };
     assert(!send_message(f, r, 155, 0x8001, captured, sizeof(captured)));
     assert(f->media_statuses == 1 && f->media_status.has_state && f->media_status.state == 2 &&
            f->media_status.has_source_app && !strcmp(f->media_status.source_app, "YouTube Music") &&
@@ -1402,8 +1413,8 @@ static void test_media_info(fixture *f)
            !f->media_status.has_shuffle && !f->media_status.has_repeat &&
            !f->media_status.has_repeat_one);
     /* Optional empty title is present; unknown art/string/numeric fields skip. */
-    const uint8_t text[] = {0x0a, 0,    0x12, 3,   'A', 'B',  'C', 0x1a, 3,    'D', 'E',  'F', 0x22,
-                            4,    0x89, 'P',  'N', 'G', 0x2a, 1,   'x',  0x30, 1,   0x38, 0};
+    const uint8_t text[] = { 0x0a, 0, 0x12, 3, 'A', 'B', 'C', 0x1a, 3, 'D', 'E', 'F', 0x22,
+                             4, 0x89, 'P', 'N', 'G', 0x2a, 1, 'x', 0x30, 1, 0x38, 0 };
     assert(!send_message(f, r, 155, 0x8003, text, sizeof(text)));
     assert(f->metadata_updates == 1 && f->metadata.has_title && !f->metadata.title[0] &&
            f->metadata.has_artist && !strcmp(f->metadata.artist, "ABC") && f->metadata.has_album &&
@@ -1430,9 +1441,9 @@ static void test_media_info(fixture *f)
     peer_free(&f->server);
     /* Malformed, oversized, invalid-state, wrong-direction and unopened traffic
      * must fail before application delivery. */
-    const uint8_t invalid_state[] = {8, 5};
-    const uint8_t truncated[] = {0x22, 4, 1};
-    uint8_t oversized[259] = {0x0a, 0x80, 2};
+    const uint8_t invalid_state[] = { 8, 5 };
+    const uint8_t truncated[] = { 0x22, 4, 1 };
+    uint8_t oversized[259] = { 0x0a, 0x80, 2 };
     memset(oversized + 3, 'z', 256);
     for (unsigned i = 0; i < 5; ++i)
     {
@@ -1444,7 +1455,8 @@ static void test_media_info(fixture *f)
                  : i == 1 ? send_message(f, r, 155, 0x8003, truncated, sizeof(truncated))
                  : i == 2 ? send_message(f, r, 155, 0x8003, oversized, sizeof(oversized))
                           : send_message(f, r, 155, 0x8002, NULL, 0);
-        assert(rc == (i < 3 ? RTAA_EPROTO : i == 3 ? RTAA_ENOTSUP : RTAA_ESTATE));
+        assert(rc == (i < 3 ? RTAA_EPROTO : i == 3 ? RTAA_ENOTSUP
+                                                   : RTAA_ESTATE));
         assert(!f->media_statuses && !f->metadata_updates && f->info_resets == (i == 4 ? 0 : 1));
         rtaa_receiver_destroy(r);
         peer_free(&f->server);
@@ -1459,12 +1471,12 @@ static void test_media_info(fixture *f)
 static rtaa_receiver *create_status_services(fixture *f)
 {
     rtaa_receiver_config c = configuration(f);
-    c.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){155, 32768};
+    c.channels[RTAA_MEDIA_INFO] = (rtaa_channel_config){ 155, 32768 };
     c.sink.media_status = media_status;
     c.sink.media_metadata = media_metadata;
     c.sink.media_info_reset = media_info_reset;
-    c.channels[RTAA_NAVIGATION] = (rtaa_channel_config){163, 32768};
-    c.channels[RTAA_PHONE] = (rtaa_channel_config){229, 32768};
+    c.channels[RTAA_NAVIGATION] = (rtaa_channel_config){ 163, 32768 };
+    c.channels[RTAA_PHONE] = (rtaa_channel_config){ 229, 32768 };
     c.navigation_interval_ms = 1500;
     rtaa_receiver *r = NULL;
     assert(rtaa_receiver_create(&c, &r) == RTAA_EINVAL);
@@ -1516,13 +1528,13 @@ static void test_status_services(fixture *f)
     assert(pb_decode(&in, aap_PhoneInput_fields, &input) && input.has_display_name &&
            strlen(input.display_name) == 127);
     /* Required call fields, present empty name, absent contact and skipped photo. */
-    const uint8_t call[] = {0x0a, 15,  8,  4, 16, 0, 26,   4,  '+', '1',
-                            '2',  '3', 34, 0, 50, 1, 0xff, 16, 0};
+    const uint8_t call[] = { 0x0a, 15, 8, 4, 16, 0, 26, 4, '+', '1',
+                             '2', '3', 34, 0, 50, 1, 0xff, 16, 0 };
     assert(!send_message(f, r, 229, 0x8001, call, sizeof(call)));
     assert(f->phone_updates == 1 && f->calls_count == 1 && f->call_state == 4 && f->signal_present);
     assert(!send_message(f, r, 229, 0x8001, NULL, 0));
     assert(f->phone_updates == 2 && !f->calls_count && !f->signal_present);
-    aap_NavigationState state = {true, 1};
+    aap_NavigationState state = { true, 1 };
     assert(!send_proto(f, r, 163, 0x8003, aap_NavigationState_fields, &state));
     assert(f->nav_states == 1 && f->state_present && f->nav_state == 1);
     assert(!send_message(f, r, 163, 0x8003, NULL, 0));
@@ -1531,28 +1543,28 @@ static void test_status_services(fixture *f)
     nav.steps_count = nav.destinations_count = 1;
     aap_NavStep *step = &nav.steps[0];
     step->has_maneuver = step->has_instruction = step->has_road_info = true;
-    step->maneuver = (aap_NavManeuver){true, 7, true, 0, true, -90};
+    step->maneuver = (aap_NavManeuver){ true, 7, true, 0, true, -90 };
     step->instruction.has_text = true;
     strcpy(step->instruction.text, "Turn left");
     step->lanes_count = 1;
     step->lanes[0].directions_count = 2;
-    step->lanes[0].directions[0] = (aap_NavDirection){true, 4, true, false};
+    step->lanes[0].directions[0] = (aap_NavDirection){ true, 4, true, false };
     step->road_info.road_names_count = 1;
     strcpy(step->road_info.road_names[0], "Road");
     nav.destinations[0].has_address = nav.destinations[0].has_charging_station = true;
-    nav.destinations[0].charging_station = (aap_NavChargingStation){true, 2, true, 0, true, 50};
+    nav.destinations[0].charging_station = (aap_NavChargingStation){ true, 2, true, 0, true, 50 };
     assert(!send_proto(f, r, 163, 0x8006, aap_NavigationNotification_fields, &nav));
     assert(f->nav_notifications == 1 && f->nav_steps == 1 && f->nav_destinations == 1 &&
            f->instruction_present && f->lane_shape == 4 && !strcmp(f->status_text, "Turn left"));
     assert(!send_message(f, r, 163, 0x8006, NULL, 0));
     assert(f->nav_notifications == 2 && !f->nav_steps && !f->nav_destinations);
     /* Independent upstream captured stationary position: text "0", feet. */
-    const uint8_t stationary[] = {0x0a, 7, 0x0a, 5, 0x12, 1, '0', 0x18, 6};
+    const uint8_t stationary[] = { 0x0a, 7, 0x0a, 5, 0x12, 1, '0', 0x18, 6 };
     assert(!send_message(f, r, 163, 0x8007, stationary, sizeof(stationary)));
     assert(f->nav_positions == 1 && f->distance_present && !strcmp(f->status_text, "0"));
     aap_NavigationPosition position = aap_NavigationPosition_init_zero;
     position.has_step_distance = position.step_distance.has_distance = true;
-    position.step_distance.distance = (aap_NavDistance){true, 0, true, "0", true, 1};
+    position.step_distance.distance = (aap_NavDistance){ true, 0, true, "0", true, 1 };
     position.step_distance.has_time_to_step_seconds = true;
     position.step_distance.time_to_step_seconds = INT64_C(5000000000);
     position.destinations_count = 1;
@@ -1562,7 +1574,7 @@ static void test_status_services(fixture *f)
     strcpy(position.destinations[0].estimated_time_of_arrival, "12:30");
     assert(!send_proto(f, r, 163, 0x8007, aap_NavigationPosition_fields, &position));
     assert(f->eta_present && f->eta_seconds == INT64_C(5000000001) && !f->distance_value);
-    const uint8_t legacy[] = {0x0a, 1, 'R', 0x22, 1, 0xff, 0x28, 0};
+    const uint8_t legacy[] = { 0x0a, 1, 'R', 0x22, 1, 0xff, 0x28, 0 };
     assert(!send_message(f, r, 163, 0x8004, legacy, sizeof(legacy)));
     assert(f->nav_turns == 1 && !strcmp(f->status_text, "R"));
     assert(!rtaa_receiver_close_channel(r, RTAA_NAVIGATION));
@@ -1580,15 +1592,15 @@ static void test_status_services(fixture *f)
     peer_free(&f->server);
     /* Required fields, enum validation, repeated bounds, direction checks and
      * malformed nested data must fail before any callback. */
-    const uint8_t bad_required[] = {10, 2, 8, 1};
-    const uint8_t bad_call_state[] = {10, 4, 8, 7, 16, 0};
-    const uint8_t bad_state[] = {8, 4};
-    const uint8_t bad_lane[] = {10, 6, 26, 4, 10, 2, 8, 10};
-    const uint8_t bad_unit[] = {10, 4, 10, 2, 24, 8};
-    const uint8_t too_many_steps[] = {10, 0, 10, 0, 10, 0, 10, 0, 10, 0};
-    const uint8_t too_many_calls[] = {10, 4,  8, 1,  16, 0, 10, 4,  8, 1,  16, 0, 10, 4,  8,
-                                      1,  16, 0, 10, 4,  8, 1,  16, 0, 10, 4,  8, 1,  16, 0};
-    const uint8_t malformed[] = {10, 2, 10};
+    const uint8_t bad_required[] = { 10, 2, 8, 1 };
+    const uint8_t bad_call_state[] = { 10, 4, 8, 7, 16, 0 };
+    const uint8_t bad_state[] = { 8, 4 };
+    const uint8_t bad_lane[] = { 10, 6, 26, 4, 10, 2, 8, 10 };
+    const uint8_t bad_unit[] = { 10, 4, 10, 2, 24, 8 };
+    const uint8_t too_many_steps[] = { 10, 0, 10, 0, 10, 0, 10, 0, 10, 0 };
+    const uint8_t too_many_calls[] = { 10, 4, 8, 1, 16, 0, 10, 4, 8, 1, 16, 0, 10, 4, 8,
+                                       1, 16, 0, 10, 4, 8, 1, 16, 0, 10, 4, 8, 1, 16, 0 };
+    const uint8_t malformed[] = { 10, 2, 10 };
     struct
     {
         uint8_t id;
@@ -1596,16 +1608,16 @@ static void test_status_services(fixture *f)
         const uint8_t *p;
         size_t n;
         int expected;
-    } cases[] = {{229, 0x8001, bad_required, sizeof(bad_required), RTAA_EPROTO},
-                 {229, 0x8001, bad_call_state, sizeof(bad_call_state), RTAA_EPROTO},
-                 {163, 0x8003, bad_state, sizeof(bad_state), RTAA_EPROTO},
-                 {163, 0x8006, bad_lane, sizeof(bad_lane), RTAA_EPROTO},
-                 {163, 0x8007, bad_unit, sizeof(bad_unit), RTAA_EPROTO},
-                 {163, 0x8006, too_many_steps, sizeof(too_many_steps), RTAA_EPROTO},
-                 {229, 0x8001, too_many_calls, sizeof(too_many_calls), RTAA_EPROTO},
-                 {163, 0x8006, malformed, sizeof(malformed), RTAA_EPROTO},
-                 {229, 0x8002, NULL, 0, RTAA_ENOTSUP},
-                 {163, 0x8001, NULL, 0, RTAA_ENOTSUP}};
+    } cases[] = { { 229, 0x8001, bad_required, sizeof(bad_required), RTAA_EPROTO },
+                  { 229, 0x8001, bad_call_state, sizeof(bad_call_state), RTAA_EPROTO },
+                  { 163, 0x8003, bad_state, sizeof(bad_state), RTAA_EPROTO },
+                  { 163, 0x8006, bad_lane, sizeof(bad_lane), RTAA_EPROTO },
+                  { 163, 0x8007, bad_unit, sizeof(bad_unit), RTAA_EPROTO },
+                  { 163, 0x8006, too_many_steps, sizeof(too_many_steps), RTAA_EPROTO },
+                  { 229, 0x8001, too_many_calls, sizeof(too_many_calls), RTAA_EPROTO },
+                  { 163, 0x8006, malformed, sizeof(malformed), RTAA_EPROTO },
+                  { 229, 0x8002, NULL, 0, RTAA_ENOTSUP },
+                  { 163, 0x8001, NULL, 0, RTAA_ENOTSUP } };
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i)
     {
         r = create_status_services(f);
@@ -1623,7 +1635,7 @@ static void test_status_services(fixture *f)
         r = create_status_services(f);
         connect(f, r);
         open_channel(f, r, i == 0 ? 229 : 163);
-        const uint16_t messages[] = {0x8001, 0x8003, 0x8004, 0x8006, 0x8007};
+        const uint16_t messages[] = { 0x8001, 0x8003, 0x8004, 0x8006, 0x8007 };
         f->reject = true;
         assert(send_message(f, r, i == 0 ? 229 : 163, messages[i], NULL, 0) == RTAA_EIO);
         assert(f->phone_resets + f->nav_resets == 1);
@@ -1642,9 +1654,11 @@ int main(void)
 {
     fixture *f = calloc(1, sizeof(*f));
     assert(f);
-    test_main_display(f, false, false);
-    test_main_display(f, true, false);
-    test_main_display(f, true, true);
+    test_main_display(f, false, false, false);
+    test_main_display(f, true, false, false);
+    test_main_display(f, true, false, true);
+    test_main_display(f, true, true, false);
+    test_main_display(f, true, true, true);
     test_display_profiles(f);
     rtaa_receiver *idle = create(f);
     rtaa_receiver_destroy(idle);
@@ -1653,18 +1667,18 @@ int main(void)
     rtaa_receiver *r = create(f);
     connect(f, r);
     open_channel(f, r, 197);
-    aap_SetupRequest setup = {3};
+    aap_SetupRequest setup = { 3 };
     assert(!send_proto(f, r, 197, 0x8000, aap_SetupRequest_fields, &setup));
     drain(f);
-    aap_Start start = {42, 0};
+    aap_Start start = { 42, 0 };
     assert(!send_proto(f, r, 197, 0x8001, aap_Start_fields, &start));
-    const uint8_t media[] = {0, 0, 0, 0, 0, 0, 0, 123, 0, 0, 1, 0x65};
+    const uint8_t media[] = { 0, 0, 0, 0, 0, 0, 0, 123, 0, 0, 1, 0x65 };
     assert(!send_message(f, r, 197, 0, media, sizeof(media)));
     drain(f);
     aap_Ack ack = aap_Ack_init_zero;
     pb_istream_t in = pb_istream_from_buffer(f->body, f->body_size);
     assert(f->message == 0x8004 && pb_decode(&in, aap_Ack_fields, &ack) && ack.session_id == 42);
-    const uint8_t audio_ids[] = {9, 71, 111};
+    const uint8_t audio_ids[] = { 9, 71, 111 };
     for (unsigned i = 0; i < 3; ++i)
     {
         open_channel(f, r, audio_ids[i]);
@@ -1737,19 +1751,19 @@ int main(void)
     assert(!rtaa_receiver_key(r, 4, false, 102));
     drain(f);
     open_channel(f, r, 201);
-    aap_SensorStart sensor = {10, 100};
+    aap_SensorStart sensor = { 10, 100 };
     assert(!send_proto(f, r, 201, 0x8001, aap_SensorStart_fields, &sensor));
     drain(f);
     assert(!rtaa_receiver_night(r, true));
     drain(f);
-    aap_FocusRequest focus = {true, 3};
+    aap_FocusRequest focus = { true, 3 };
     assert(!send_proto(f, r, 0, 18, aap_FocusRequest_fields, &focus));
     drain(f);
     open_channel(f, r, 23);
-    aap_MicOpen mic = {true, true, true, false, true, false, true, 1};
+    aap_MicOpen mic = { true, true, true, false, true, false, true, 1 };
     assert(!send_proto(f, r, 23, 0x8005, aap_MicOpen_fields, &mic));
     drain(f);
-    const uint8_t pcm[] = {0, 0, 1, 0};
+    const uint8_t pcm[] = { 0, 0, 1, 0 };
     assert(!rtaa_receiver_microphone(r, pcm, sizeof(pcm), 123));
     drain(f);
     assert(rtaa_receiver_microphone(r, pcm, sizeof(pcm), 124) == RTAA_AGAIN);

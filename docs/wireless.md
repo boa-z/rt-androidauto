@@ -60,5 +60,4 @@ Nine wireless fixtures compare against the upstream protobuf definitions.
 SDP, persistent bonds, pairing UI, real HFP, AP regulatory/channel policy, DHCP,
 TCP and reconnect behavior are platform responsibilities. In particular, a phone
 may require a genuine HFP hands-free connection before opening the bootstrap;
-this module neither advertises nor simulates HFP. No phone/board/DHU acceptance
-has run, and no minimum compatible Android version is claimed.
+this module neither advertises nor simulates HFP. See [D213 observations](protocol-compatibility.md) for one Linux phone run. No minimum Android version or DHU acceptance is claimed.

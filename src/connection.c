@@ -90,7 +90,7 @@ int rtaa_connection_start(rtaa_connection *c)
     if (!c || (c->status.state != RTAA_CONNECTION_STOPPED &&
                c->status.state != RTAA_CONNECTION_EXHAUSTED))
         return RTAA_ESTATE;
-    c->status = (rtaa_connection_status){RTAA_CONNECTION_OPENING, 1, 0};
+    c->status = (rtaa_connection_status){ RTAA_CONNECTION_OPENING, 1, 0 };
     c->since = clock_ms(c);
     c->next_delay = c->c.retry_delay_ms;
     return RTAA_OK;

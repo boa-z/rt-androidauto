@@ -1,4 +1,5 @@
 #include "rtaa/core.h"
+#include "rtaa/version.h"
 #include "rtaa/tls.h"
 #include "rtaa/receiver.h"
 #include "rtaa/connection.h"

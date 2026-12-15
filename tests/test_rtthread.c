@@ -9,7 +9,7 @@ uint32_t rt_tick_get(void)
 }
 int main(void)
 {
-    rtaa_rtthread_clock clock = {0};
+    rtaa_rtthread_clock clock = { 0 };
     tick = UINT32_MAX - 2;
     assert(rtaa_rtthread_now_ms(&clock) == UINT32_MAX - 2u);
     tick = 3;

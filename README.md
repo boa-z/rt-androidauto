@@ -13,7 +13,9 @@ cmake -S examples/installed -B build/consumer -DCMAKE_PREFIX_PATH="$PWD/prefix"
 cmake --build build/consumer
 ```
 
-The [standalone consumer](examples/installed) uses public headers. For Make, add `prefix/lib/pkgconfig` to `PKG_CONFIG_PATH` and use `pkg-config --cflags --libs rtandroidauto`. Source consumers can use `rtandroidauto::core` after `add_subdirectory`. Tests and installation default off as a subproject. For a combined deployment, install rtcarplay in the same prefix first and replace `-DRTAA_MBEDTLS_SOURCE=...` with `-DRTAA_CARPLAY_TLS=ON` to share one TLS configuration. With neither option the SDK requires system mbedTLS 2.28.
+The [installed example](examples/installed) uses only public headers. Link `rtandroidauto::core` or use `PKG_CONFIG_PATH=$PWD/prefix/lib/pkgconfig pkg-config --cflags --libs rtandroidauto`. Linux defaults to static; use `-DRTAA_SHARED=ON` for a shared library. Omit `RTAA_MBEDTLS_SOURCE` for system mbedTLS 2.28. For a product target use `RTAA_MBEDTLS_TARGET` with `RTAA_INSTALL=OFF`; to export a static package also specify `RTAA_MBEDTLS_PACKAGE` and `RTAA_MBEDTLS_PC_LIBS` instead of disabling installation. Tests and installation default off as a subproject.
+
+See [format and Doxygen checks](docs/code-formatting.md). `rtaa_version_string()` and `rtaa_build_git_sha()` return static strings; set `RTAA_SOURCE_REVISION` for a source archive or expect `unknown`. SDK version, AAP and product IPC are independent. Rebuild consumers for each 0.x SDK; API and ABI may change.
 
 This is an experimental, independently buildable first SDK version. It contains production C11 source for USB AOA negotiation, bounded AAP framing/reassembly, a TLS 1.2 mbedTLS backend, nanopb service discovery and a receiver session with H.264, PCM audio, microphone flow control, input and basic sensors. It has no dependency on CarPlay, LVGL, ArtInChip, CherryUSB or a particular operating system. The optional RT-Thread port supplies an allocator and a monotonic clock.
 
@@ -58,8 +60,7 @@ configurable keys/rotary input, sensor scheduler callbacks and optional text med
 information notifications, semantic navigation and phone status. See
 [navigation and phone services](docs/navigation-phone.md),
 [media information](docs/media-information.md) and
-[wired extensions and remaining work](docs/wired-extensions.md). A version ceiling
-can be configured; default 1.1 does not claim modern feature completeness.
+[wired extensions and remaining work](docs/wired-extensions.md). The requested minor defaults to 1; a compatible MATCH response may select 1.1 through 1.7.
 
 ## Documentation
 

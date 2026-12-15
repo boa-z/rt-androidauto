@@ -187,12 +187,13 @@ def check_discovery(raw, modern):
 
 for profile, ids in [('116', [1]), ('142', [1, 4, 2, 3]), ('156', [1, 4, 9, 2, 3]),
                      ('main', [1, 4, 9, 2, 3]), ('285', [1, 5, 6, 7, 4, 9, 2, 3]),
+                     ('mic', [1, 5, 6, 7, 8, 4, 9, 2, 3]), ('identity', [1, 5, 6, 7, 4, 9, 2, 3]),
                      ('compat', [1, 5, 6, 7, 8, 4, 9, 2, 3])]:
     body = bytes.fromhex((root / 'tests/data' / f'discovery-{profile}.hex').read_text())
     if profile.isdigit():
         assert len(body) + 4 + 5 + 8 + 16 + 2 == int(profile)
-    decoded = check_discovery(body, profile in ('main', '285', 'compat'))
-    if profile == 'compat':
+    decoded = check_discovery(body, profile in ('main', '285', 'mic', 'identity', 'compat'))
+    if profile in ('identity', 'compat'):
         info = decoded.headunit_info
         assert info.make == decoded.head_unit_name
         assert info.model == decoded.car_model == 'Development board'
@@ -201,6 +202,11 @@ for profile, ids in [('116', [1]), ('142', [1, 4, 2, 3]), ('156', [1, 4, 9, 2, 3
         assert info.head_unit_software_build == decoded.sw_build == 'dev'
         assert decoded.HasField('can_play_native_media_during_vr') and not decoded.can_play_native_media_during_vr
     assert [item.channel_id for item in decoded.channels] == ids
+    if profile in ('mic', 'compat'):
+        del decoded.channels[4]
+        reference = '285' if profile == 'mic' else 'identity'
+        expected = bytes.fromhex((root / 'tests/data' / f'discovery-{reference}.hex').read_text())
+        assert decoded.SerializeToString(deterministic=True) == expected
     print(f'discovery {profile} PASS body={len(body)} channels={ids}')
 if args.trace:
     samples = re.findall(r'AA SDP hex=([0-9a-fA-F]+)', args.trace.read_text(errors='replace'))

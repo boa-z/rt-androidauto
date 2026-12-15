@@ -1,0 +1,13 @@
+name: SDK feature / SDK 功能建议
+description: Propose a portable capability / 提议跨平台功能
+body:
+  - type: textarea
+    attributes:
+      label: Use case and current limitation / 使用场景与现有限制
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed behavior and API compatibility / 建议行为及接口兼容性
+    validations:
+      required: true

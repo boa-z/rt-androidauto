@@ -102,7 +102,7 @@ static int begin(rtaa_wireless *w, const rtaa_transport *io, const rtaa_wireless
     w->port = c->port;
     if (!frequency)
         return queue_start(w);
-    aap_WifiVersionRequest request = {.major = 6, .minor = 0, .frequency_mhz = frequency};
+    aap_WifiVersionRequest request = { .major = 6, .minor = 0, .frequency_mhz = frequency };
     w->state = RTAA_WIRELESS_WAIT_VERSION;
     return queue(w, 4, aap_WifiVersionRequest_fields, &request);
 }

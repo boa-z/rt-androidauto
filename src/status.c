@@ -30,7 +30,7 @@ static int phone_status(const rtaa_sink *sink, const uint8_t *p, size_t n)
     int rc = decode(aap_PhoneStatus_fields, &v, p, n);
     if (rc)
         return rc;
-    rtaa_phone_status out = {0};
+    rtaa_phone_status out = { 0 };
     out.calls_count = v.calls_count;
     out.has_signal_strength = v.has_signal_strength;
     out.signal_strength = v.signal_strength;
@@ -41,7 +41,8 @@ static int phone_status(const rtaa_sink *sink, const uint8_t *p, size_t n)
             return RTAA_EPROTO;
         out.calls[i] = (rtaa_phone_call){
             c->state, c->duration_seconds, c->has_number ? c->number : NULL,
-            c->has_display_name ? c->display_name : NULL, c->has_contact_id ? c->contact_id : NULL};
+            c->has_display_name ? c->display_name : NULL, c->has_contact_id ? c->contact_id : NULL
+        };
     }
     return sink->phone_status(sink->ctx, &out);
 }
@@ -51,7 +52,7 @@ static int notification(const rtaa_sink *sink, const uint8_t *p, size_t n)
     int rc = decode(aap_NavigationNotification_fields, &v, p, n);
     if (rc)
         return rc;
-    rtaa_navigation_notification out = {0};
+    rtaa_navigation_notification out = { 0 };
     out.steps_count = v.steps_count;
     out.destinations_count = v.destinations_count;
     for (size_t i = 0; i < v.steps_count; ++i)
@@ -64,8 +65,8 @@ static int notification(const rtaa_sink *sink, const uint8_t *p, size_t n)
             const aap_NavManeuver *m = &s->maneuver;
             if (m->has_type && !maneuver_valid(m->type))
                 return RTAA_EPROTO;
-            d->maneuver = (rtaa_nav_maneuver){m->has_type, m->has_exit_number, m->has_turn_angle,
-                                              m->type,     m->exit_number,     m->turn_angle};
+            d->maneuver = (rtaa_nav_maneuver){ m->has_type, m->has_exit_number, m->has_turn_angle,
+                                               m->type, m->exit_number, m->turn_angle };
         }
         d->has_instruction = s->has_instruction;
         d->instruction = s->has_instruction && s->instruction.has_text ? s->instruction.text : NULL;
@@ -78,8 +79,8 @@ static int notification(const rtaa_sink *sink, const uint8_t *p, size_t n)
                 const aap_NavDirection *a = &s->lanes[j].directions[k];
                 if (a->has_shape && a->shape > 9)
                     return RTAA_EPROTO;
-                d->lanes[j].directions[k] = (rtaa_nav_direction){a->has_shape, a->has_recommended,
-                                                                 a->shape, a->recommended};
+                d->lanes[j].directions[k] = (rtaa_nav_direction){ a->has_shape, a->has_recommended,
+                                                                  a->shape, a->recommended };
             }
         }
         d->has_road_info = s->has_road_info;
@@ -113,8 +114,8 @@ static int distance(rtaa_nav_distance *out, const aap_NavDistance *v)
 {
     if (v->has_unit && v->unit > 7)
         return RTAA_EPROTO;
-    *out = (rtaa_nav_distance){v->has_value, v->has_unit, v->value, v->unit,
-                               v->has_display_text ? v->display_text : NULL};
+    *out = (rtaa_nav_distance){ v->has_value, v->has_unit, v->value, v->unit,
+                                v->has_display_text ? v->display_text : NULL };
     return RTAA_OK;
 }
 static int position(const rtaa_sink *sink, const uint8_t *p, size_t n)
@@ -123,7 +124,7 @@ static int position(const rtaa_sink *sink, const uint8_t *p, size_t n)
     int rc = decode(aap_NavigationPosition_fields, &v, p, n);
     if (rc)
         return rc;
-    rtaa_navigation_position out = {0};
+    rtaa_navigation_position out = { 0 };
     out.has_step_distance = v.has_step_distance;
     if (v.has_step_distance)
     {
@@ -161,7 +162,7 @@ int rtaa_status_message(const rtaa_sink *sink, rtaa_role role, uint16_t message,
         int rc = decode(aap_NavigationState_fields, &v, p, n);
         if (rc || (v.has_state && v.state > 3))
             return RTAA_EPROTO;
-        rtaa_navigation_state out = {v.has_state, v.state};
+        rtaa_navigation_state out = { v.has_state, v.state };
         return sink->navigation_state(sink->ctx, &out);
     }
     if (message == 0x8004)
@@ -171,15 +172,15 @@ int rtaa_status_message(const rtaa_sink *sink, rtaa_role role, uint16_t message,
         if (rc || (v.has_maneuver_type && !maneuver_valid(v.maneuver_type)) ||
             (v.has_turn_direction && v.turn_direction > 2))
             return RTAA_EPROTO;
-        rtaa_navigation_turn out = {v.has_road_name ? v.road_name : NULL,
-                                    v.has_maneuver_type,
-                                    v.has_turn_direction,
-                                    v.has_distance_meters,
-                                    v.has_distance_unit,
-                                    v.maneuver_type,
-                                    v.turn_direction,
-                                    v.distance_meters,
-                                    v.distance_unit};
+        rtaa_navigation_turn out = { v.has_road_name ? v.road_name : NULL,
+                                     v.has_maneuver_type,
+                                     v.has_turn_direction,
+                                     v.has_distance_meters,
+                                     v.has_distance_unit,
+                                     v.maneuver_type,
+                                     v.turn_direction,
+                                     v.distance_meters,
+                                     v.distance_unit };
         return sink->navigation_turn(sink->ctx, &out);
     }
     if (message == 0x8006)
