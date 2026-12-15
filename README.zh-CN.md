@@ -21,6 +21,8 @@ cmake --build build/consumer
 
 SDK 支持有界重连、按键重复与长按，以及最多五个并发触点。D213 Linux 的 `compat` 配置已在 Android Auto 18.1 上打开 USB 视频和媒体通道，同一手机已验证无线 WPP 6.0 接入、显示及触摸。RT-Thread 实机、跨协议自动切换和 DHU 仍待验证。[多点触控依据与生命周期](docs/connection-lifecycle.md) · [无线协议范围](docs/wireless.md) · [实机记录](docs/protocol-compatibility.md)
 
+`rtaa_receiver_request_keyframe()` 在投屏视频流已启动且持有焦点时，通过短暂切换视频焦点请求关键帧。发送成功不保证手机返回新的 IDR。触摸可与配置的实体按键和旋钮同时使用。详见[恢复机制依据与输入配置](docs/protocol-compatibility.md#video-recovery-and-mixed-input)。
+
 ## 构建与验证
 
 准备 CMake 3.20+、C11 编译器和本地 mbedTLS 2.28.9 源码目录。构建过程不会联网下载依赖。

@@ -291,6 +291,19 @@ int rtaa_receiver_feed(rtaa_receiver *receiver, const uint8_t *data, size_t size
      */
 int rtaa_receiver_poll(rtaa_receiver *receiver);
 /**
+     * @brief Ask the phone for a fresh keyframe by cycling video focus.
+     * Call on the receiver owner thread outside callbacks. The native then
+     * projected indications may interrupt video or trigger peer Stop/Start.
+     * The call itself leaves local focus, input and stream callbacks untouched
+     * on success. Continue processing incoming messages normally.
+     * @param receiver Borrowed receiver with an active, projected video stream.
+     * @return RTAA_OK if both indications were sent (no guarantee of an IDR),
+     * RTAA_AGAIN within two seconds of the previous successful request on this
+     * channel, RTAA_ESTATE for NULL or ineligible state, or a send error that
+     * terminates the session. No retry is queued.
+     */
+int rtaa_receiver_request_keyframe(rtaa_receiver *receiver);
+/**
      * @brief Map a touch to the projection viewport. An outside release uses the last valid position.
      * @param receiver Receiver with bound input.
      * @param action Press (0), release (1) or drag (2).

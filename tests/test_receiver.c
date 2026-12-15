@@ -17,6 +17,8 @@ typedef struct
     uint16_t message;
     uint64_t time;
     unsigned starts, stops, media, cancelled, closed, mic_changes;
+    unsigned focus_changes;
+    bool projected;
     bool reject, transport_closed;
     int write_error;
     uint32_t write_timeout;
@@ -119,8 +121,9 @@ static int audio_focus(void *ctx, unsigned type)
 }
 static int video_focus(void *ctx, bool focused)
 {
-    (void)ctx;
-    assert(focused);
+    fixture *session = ctx;
+    session->projected = focused;
+    ++session->focus_changes;
     return 0;
 }
 static int mic_sink(void *ctx, bool open, uint32_t rate, bool ec, bool anc)
@@ -1181,6 +1184,73 @@ static void test_fragmented_microphone(fixture *f)
     peer_free(&f->server);
     free(pcm);
 }
+static void test_request_keyframe(fixture *session, bool initial_focus)
+{
+    rtaa_receiver_config config = configuration(session);
+    config.initial_video_focus = initial_focus;
+    rtaa_receiver *receiver;
+    assert(!rtaa_receiver_create(&config, &receiver));
+    assert(rtaa_receiver_request_keyframe(NULL) == RTAA_ESTATE);
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE);
+    connect(session, receiver);
+    open_channel(session, receiver, 197);
+    aap_SetupRequest setup = { 3 };
+    assert(!send_proto(session, receiver, 197, 0x8000, aap_SetupRequest_fields, &setup));
+    drain(session);
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE && !session->writes_size);
+    aap_Start start = { 42, 0 };
+    assert(!send_proto(session, receiver, 197, 0x8001, aap_Start_fields, &start));
+    aap_VideoFocusRequest focus = { .has_mode = true, .mode = 1 };
+    if (!initial_focus)
+    {
+        assert(rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE && !session->writes_size);
+        assert(!send_proto(session, receiver, 197, 0x8007, aap_VideoFocusRequest_fields, &focus));
+        drain(session);
+    }
+    assert(!rtaa_receiver_request_keyframe(receiver));
+    assert(session->focus_changes == 1 && session->projected && session->starts == 1 &&
+           !session->stops);
+    size_t offset = 0;
+    for (unsigned mode = 2; mode > 0; --mode)
+    {
+        const uint8_t expected[] = { 8, (uint8_t)mode, 16, 1 };
+        assert(session->writes_size >= offset + 4);
+        const uint8_t *wire = session->writes + offset;
+        assert(wire[0] == 197 && wire[1] == (RTAA_FIRST | RTAA_LAST | RTAA_ENCRYPTED));
+        size_t size = 4u + ((size_t)wire[2] << 8) + wire[3];
+        assert(offset + size <= session->writes_size);
+        assert(!rtaa_parser_feed(&session->parser, wire, size, from_receiver, session));
+        assert(session->message == 0x8008 && session->body_size == sizeof(expected) &&
+               !memcmp(session->body, expected, sizeof(expected)));
+        offset += size;
+    }
+    assert(offset == session->writes_size);
+    session->writes_size = 0;
+    session->time += 1999;
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_AGAIN && !session->writes_size);
+    ++session->time;
+    focus.mode = 2;
+    assert(!send_proto(session, receiver, 197, 0x8007, aap_VideoFocusRequest_fields, &focus));
+    drain(session);
+    assert(!session->projected && rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE);
+    assert(!session->writes_size);
+    focus.mode = 1;
+    assert(!send_proto(session, receiver, 197, 0x8007, aap_VideoFocusRequest_fields, &focus));
+    drain(session);
+    assert(!send_message(session, receiver, 197, 0x8002, NULL, 0));
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE && !session->writes_size);
+    assert(!send_proto(session, receiver, 197, 0x8001, aap_Start_fields, &start));
+    if (initial_focus)
+        session->fail_after_bytes = offset / 2;
+    else
+        session->write_error = RTAA_EIO;
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_EIO);
+    assert(session->writes_size == session->fail_after_bytes);
+    assert(rtaa_receiver_state(receiver) == RTAA_FAILED && session->closed == 1);
+    assert(rtaa_receiver_request_keyframe(receiver) == RTAA_ESTATE);
+    rtaa_receiver_destroy(receiver);
+    peer_free(&session->server);
+}
 static void test_configurable_input_and_sensors(fixture *f)
 {
     rtaa_receiver_config c = configuration(f);
@@ -1198,6 +1268,7 @@ static void test_configurable_input_and_sensors(fixture *f)
     aap_Discovery discovery = aap_Discovery_init_zero;
     pb_istream_t in = pb_istream_from_buffer(f->body, f->body_size);
     assert(pb_decode(&in, aap_Discovery_fields, &discovery));
+    assert(discovery.channels[RTAA_INPUT].input.has_touchscreen);
     assert(discovery.channels[RTAA_INPUT].input.keycodes_count == 32);
     assert(discovery.channels[RTAA_INPUT].input.keycodes[31] == 65536);
     assert(discovery.channels[RTAA_SENSOR].sensor.sensors_count == 4 &&
@@ -1210,6 +1281,8 @@ static void test_configurable_input_and_sensors(fixture *f)
     memcpy(binding.keycodes, c.input_keycodes, sizeof(c.input_keycodes));
     assert(!send_proto(f, r, 87, 0x8002, aap_Binding_fields, &binding));
     drain(f);
+    assert(!rtaa_receiver_touch(r, 0, 0, 1, 1, 9));
+    drain(f);
     assert(!rtaa_receiver_rotary(r, -3, 10));
     drain(f);
     aap_InputEvent event = aap_InputEvent_init_zero;
@@ -1220,6 +1293,8 @@ static void test_configurable_input_and_sensors(fixture *f)
     assert(rtaa_receiver_rotary(r, 0, 11) == RTAA_EINVAL && !f->writes_size);
     assert(rtaa_receiver_key(r, 65536, true, 11) == RTAA_EINVAL && !f->writes_size);
     assert(!rtaa_receiver_key(r, 22, true, 12)); /* previously missing DPAD_RIGHT */
+    drain(f);
+    assert(!rtaa_receiver_touch(r, 1, 0, 1, 1, 13));
     drain(f);
     assert(!rtaa_receiver_release_input(r, 13));
     drain(f);
@@ -1846,6 +1921,8 @@ int main(void)
     test_fragmented_microphone(f);
     test_status_first_microphone(f);
     test_configurable_input_and_sensors(f);
+    test_request_keyframe(f, true);
+    test_request_keyframe(f, false);
     test_touch_only(f);
     test_media_info(f);
     test_status_services(f);

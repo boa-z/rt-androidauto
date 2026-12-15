@@ -21,6 +21,8 @@ This is an experimental, independently buildable first SDK version. It contains 
 
 The D213 Linux `compat` profile opened USB video and media channels with Android Auto 18.1. Wireless WPP 6.0 startup, display and touch were confirmed on the same phone. RT-Thread board acceptance, automatic cross-protocol switching and DHU testing remain open. Linux evdev and the RT-Thread panel reader support up to five contacts according to driver capacity. [Input lifecycles](docs/connection-lifecycle.md) · [Protocol coverage](docs/protocol-compatibility.md) · [Delivery checkpoints](docs/delivery-status.md)
 
+`rtaa_receiver_request_keyframe()` cycles video focus on an active projected stream. A successful send cannot guarantee a new IDR. Touch can coexist with configured physical keys and rotary input. See [recovery evidence and input configuration](docs/protocol-compatibility.md#video-recovery-and-mixed-input).
+
 ## Build and test
 
 Use an existing mbedTLS 2.28.9 source checkout. Configure never downloads dependencies. C11, CMake 3.20+ and a C/C++ host compiler are required; C++ is used only to compile a public-header compatibility check.

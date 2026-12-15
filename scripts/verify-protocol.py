@@ -33,6 +33,7 @@ def collect(name):
 
 for name in ["control/ServiceDiscoveryResponseMessage", "control/ChannelOpenRequestMessage", "audio/AudioConfigData",
              "av/AVChannelSetupRequestMessage", "av/AVChannelStartIndicationMessage",
+             "video/VideoFocusIndicationMessage",
              "input/TouchEventData", "video/VideoConfigData", "mic/MicrophoneOpenResponse",
              "navigation/NavigationFocusRequestMessage", "navigation/NavigationFocusResponseMessage",
              "control/VoiceSessionRequestMessage", "control/BatteryStatusMessage",
@@ -64,6 +65,8 @@ pairs = [
     (ours.AudioConfig(sample_rate=48000, bit_depth=16, channel_count=2), upstream("audio.AudioConfigData", "AudioConfig")(sample_rate=48000, bit_depth=16, channel_count=2)),
     (ours.SetupRequest(codec=3), upstream("av.AVChannelSetupRequestMessage", "AVChannelSetupRequest")(media_codec_type=3)),
     (ours.Start(session=42, config=0), upstream("av.AVChannelStartIndicationMessage", "AVChannelStartIndication")(session=42, config=0)),
+    (ours.VideoFocus(focus=2, unrequested=True), upstream("video.VideoFocusIndicationMessage", "VideoFocusIndication")(focus_mode="NATIVE", unrequested=True)),
+    (ours.VideoFocus(focus=1, unrequested=True), upstream("video.VideoFocusIndicationMessage", "VideoFocusIndication")(focus_mode="PROJECTED", unrequested=True)),
     (ours.TouchLocation(x=256, y=60, pointer_id=0), upstream("input.TouchLocationData", "TouchLocation")(x=256, y=60, pointer_id=0)),
     (ours.MicStatusResponse(status=0, session_id=7), upstream("mic.MicrophoneOpenResponse", "MicrophoneOpenResponse")(status=0, session_config=7)),
     (ours.VideoConfig(video_resolution=2, video_fps=1, margin_width=512, margin_height=120, dpi=160), upstream("video.VideoConfigData", "VideoConfig")(video_resolution=2, video_fps=1, margin_width=512, margin_height=120, dpi=160)),

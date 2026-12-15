@@ -29,6 +29,8 @@ struct rtaa_receiver
     uint64_t stage_time, last_rx, ping_time, ping_token;
     bool ping_pending, mic_open, closed, navigation_enabled, tls_diagnostics_reported;
     bool channel_opened;
+    bool video_projected, keyframe_requested;
+    uint64_t last_keyframe_request;
     uint32_t sensor_subscriptions;
     uint8_t touch_count;
     aap_TouchLocation contacts[RTAA_MAX_TOUCH_CONTACTS];
@@ -90,6 +92,8 @@ static void transition(rtaa_receiver *r, rtaa_state state, int error)
 static void retire_channel(rtaa_receiver *r, rtaa_role role)
 {
     channel *c = &r->channels[role];
+    if (role == RTAA_VIDEO)
+        r->video_projected = r->keyframe_requested = false;
     if (role == RTAA_MEDIA_INFO && c->open)
         r->c.sink.media_info_reset(r->c.sink.ctx);
     if (role == RTAA_PHONE && c->open)
@@ -563,6 +567,15 @@ static int control_message(rtaa_receiver *r, uint16_t message, const uint8_t *p,
     }
     return RTAA_ENOTSUP;
 }
+static int send_video_focus(rtaa_receiver *r, uint32_t mode, bool unrequested)
+{
+    aap_VideoFocus focus = { mode, true, unrequested };
+    int rc = send_pb(r, r->c.channels[RTAA_VIDEO].id, 0x8008, aap_VideoFocus_fields, &focus,
+                     true, false);
+    if (!rc)
+        r->video_projected = mode == 1;
+    return rc;
+}
 static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const uint8_t *p,
                       size_t n)
 {
@@ -584,10 +597,7 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
         {
             rc = r->c.sink.video_focus(r->c.sink.ctx, true);
             if (!rc)
-            {
-                aap_VideoFocus focus = { 1, true, true };
-                rc = send_pb(r, id, 0x8008, aap_VideoFocus_fields, &focus, true, false);
-            }
+                rc = send_video_focus(r, 1, true);
         }
         return rc;
     }
@@ -640,8 +650,7 @@ static int av_message(rtaa_receiver *r, rtaa_role role, uint16_t message, const 
         rc = r->c.sink.video_focus(r->c.sink.ctx, v.mode == 1);
         if (rc)
             return rc;
-        aap_VideoFocus out = { v.mode, true, false };
-        return send_pb(r, id, 0x8008, aap_VideoFocus_fields, &out, true, false);
+        return send_video_focus(r, v.mode, false);
     }
     if (message == 0 || message == 1)
     {
@@ -1108,6 +1117,22 @@ int rtaa_receiver_poll(rtaa_receiver *r)
 static bool ready(rtaa_receiver *r, rtaa_role role)
 {
     return r && r->state == RTAA_CONNECTED && r->c.channels[role].id && r->channels[role].open;
+}
+int rtaa_receiver_request_keyframe(rtaa_receiver *r)
+{
+    if (!ready(r, RTAA_VIDEO) || !r->channels[RTAA_VIDEO].streaming || !r->video_projected)
+        return RTAA_ESTATE;
+    uint64_t timestamp = now(r);
+    if (r->keyframe_requested && timestamp - r->last_keyframe_request < 2000)
+        return RTAA_AGAIN;
+    int rc = send_video_focus(r, 2, true);
+    if (!rc)
+        rc = send_video_focus(r, 1, true);
+    if (rc)
+        return fail(r, rc);
+    r->last_keyframe_request = timestamp;
+    r->keyframe_requested = true;
+    return RTAA_OK;
 }
 static int touch_event(rtaa_receiver *r, uint8_t action, unsigned index, uint64_t us)
 {

@@ -33,6 +33,16 @@ Linux USB, loopback TCP and wireless defer the first local ping until a channel 
 
 These are source comparisons. No reference application, third-party credential or external protobuf runtime is embedded by these changes.
 
+## Video recovery and mixed input
+
+The reviewed AV message list contains no dedicated IDR request. Open Android Auto `61eab61` defines video service message `0x8008` in `oaa/av/AVChannelMessageIdsEnum.proto`. `VideoFocusIndicationMessage.proto` and `VideoFocusModeEnum.proto` in `oaa/video/` define field 1 (mode) and field 2 (unrequested). OpenAuto `8aedc83` reports a real phone restarting video after `VideoChannel.java` cycles focus in `needKeyframe()`. Its `VideoQueue.java` spaces retries by two seconds. The sender in AndroidAuto `84a28ab` also requests an encoder sync frame on focus regain in `VideoChannel.kt`.
+
+Call `rtaa_receiver_request_keyframe()` from the receiver owner loop after decoder loss. It requires an open, streaming video channel with projected focus established by setup or a phone request. It sends two encrypted service messages on that channel, first NATIVE (`08 02 10 01`), then PROJECTED (`08 01 10 01`). Both carry `unrequested=true`. The SDK returns `RTAA_AGAIN` within two seconds and queues no retry. Either send failure ends the session. The cycle leaves local input and sink state intact on success. Process any subsequent peer Stop/Start normally.
+
+The host TLS test checks ordering, payloads, eligibility, throttling and write failures. A phone may pause video or ignore the cycle. Verify a fresh decodable IDR on the target before claiming recovery. If a decoder only missed startup, a local cache can replay matching SPS/PPS and a complete IDR followed by the uninterrupted dependent frames. An old IDR alone cannot repair a later gap.
+
+For mixed input, leave `input_touch_only` false and list supported keys in `input_keycodes` with `input_keycode_count` set to 1–32. Include 65536 for a rotary controller. Discovery retains the touchscreen. After InputBinding, send bound buttons via `rtaa_receiver_key()` and signed nonzero motion via `rtaa_receiver_rotary()`. Upstream `oaa/input/RelativeInputEventData.proto` defines scan code 1 and signed delta 2 as field numbers. A zero count selects the legacy eight keys unless touch-only mode is set. Host tests interleave rotary and button events during a touch. Physical hardware remains unverified.
+
 ## SDK coverage
 
 The current code implements an experimental AAP receiver profile (1.1 by default, configurable 1.1–1.7 negotiation). No Android version, phone model or modern Android Auto APK version has been accepted through device testing. The reviewed Open Android Auto snapshot documents APK 16.1–17.3, including uncertainties and retractions; reading those definitions is not interoperability evidence.
@@ -62,7 +72,7 @@ Video discovery accepts landscape frames of 800×480, 1280×720 and 1920×1080. 
 
 The landscape resolution IDs 1–3 agree across the [AASDK schema at 046b3b3](https://github.com/f1xpl/aasdk/tree/046b3b381595509d0939fa84b14a90978f46ff63/aasdk_proto) and the [Open Android Auto schema at 61eab61](https://github.com/mrmees/open-android-auto/tree/61eab61c5f9968154ff1a80faa8c0a427b208479/oaa/video). Both sources use GPL-3.0-or-later. Their frame-rate enums disagree on the meanings of values 1 and 2. The SDK preserves its existing wire value 1 pending independent trace or phone evidence. Only protocol field values were consulted for these display changes.
 
-`proto/aap.proto` is a bounded subset adapted from Open Android Auto at `61eab61c5f9968154ff1a80faa8c0a427b208479`. nanopb 0.4.9.1 supplies the real C wire codec. Required fields, optional presence bits, signed zigzag ChannelOpen priority, varint bounds, unknown field skipping and bounded repeated arrays are tested. The independent Python protobuf oracle compares 41 message fixtures with the unmodified upstream schema.
+`proto/aap.proto` is a bounded subset adapted from Open Android Auto at `61eab61c5f9968154ff1a80faa8c0a427b208479`. nanopb 0.4.9.1 supplies the real C wire codec. Required fields, optional presence bits, signed zigzag ChannelOpen priority, varint bounds, unknown field skipping and bounded repeated arrays are tested. The independent Python protobuf oracle compares 43 message fixtures with the unmodified upstream schema.
 
 This is not a verbatim or complete upstream schema distribution. Message names are shortened, selected enum fields are represented as integer wire values with dispatch validation, unused fields are skipped, the repeated touchscreen capability is emitted as a single message, and arrays/strings have explicit static bounds. Unknown proto2 enum preservation and the full upstream enum semantics are not claimed. The input key list is limited to 32 entries (the legacy eight-key default is retained); discovery advertises at most ten services. A decoder rejects messages exceeding those bounds.
 
